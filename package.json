@@ -1,0 +1,59 @@
+{
+  "name": "spillcue",
+  "version": "0.5.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.9.0"
+  },
+  "scripts": {
+    "check": "npm run build && node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs",
+    "bench": "node eval/bench.mjs",
+    "score": "node eval/score.mjs",
+    "build": "tsc --noEmit false --rewriteRelativeImportExtensions --declaration --outDir dist --rootDir .",
+    "prepack": "npm run build",
+    "test:dsh": "npm run build && node eval/dsh.mjs",
+    "pretest": "npm run build",
+    "patch": "node dsh/patch.mjs",
+    "cost": "node pricing/cli.mjs",
+    "speed": "npm run build && node eval/speed.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "@redis/client": "1.6.1"
+  },
+  "files": [
+    "core",
+    "storage",
+    "eval",
+    "test",
+    "README.md",
+    "tsconfig.json",
+    "docs",
+    "dist",
+    "dsh",
+    "pricing",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./dist/core/index.js",
+    "./history": "./dist/core/history.js",
+    "./archive": "./dist/storage/archive.js",
+    "./connectors": "./dist/storage/connectors.js",
+    "./dsh": "./dsh/index.mjs",
+    "./pricing": "./pricing/index.mjs"
+  },
+  "bin": {
+    "spillcue": "./dsh/cli.mjs"
+  },
+  "description": "SpillCue — reversible Bash and web_fetch previews for DeepSeek Harness",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "context-pruning",
+    "tool-results",
+    "spill"
+  ]
+}

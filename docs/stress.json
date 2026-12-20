@@ -1,0 +1,42 @@
+{
+  "group": {
+    "tests": 108,
+    "hits": 108,
+    "pairs": 54,
+    "replaced": 108,
+    "bytes": 501283,
+    "original": 1927242
+  },
+  "protect": {
+    "tests": 108,
+    "hits": 108,
+    "pairs": 54,
+    "replaced": 0,
+    "bytes": 1927242,
+    "original": 1927242
+  },
+  "no-focus": {
+    "tests": 108,
+    "hits": 43,
+    "pairs": 4,
+    "replaced": 108,
+    "bytes": 501192,
+    "original": 1927242
+  },
+  "window": {
+    "tests": 108,
+    "hits": 24,
+    "pairs": 0,
+    "replaced": 108,
+    "bytes": 497274,
+    "original": 1927242
+  },
+  "edges": {
+    "tests": 108,
+    "hits": 36,
+    "pairs": 18,
+    "replaced": 108,
+    "bytes": 500772,
+    "original": 1927242
+  }
+}

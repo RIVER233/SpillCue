@@ -1,0 +1,7 @@
+node_modules/
+.bench/
+*.db*
+*.sqlite*
+coverage/
+*.tgz
+dist/

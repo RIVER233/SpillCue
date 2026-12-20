@@ -1,0 +1,98 @@
+{
+  "dsh": "0.3.0-rc.2",
+  "node": "v24.23.0",
+  "invocations": 32,
+  "qaVerified": true,
+  "activation": {
+    "coldUntouched": true,
+    "successfulSummaries": 1,
+    "resumedPruning": true,
+    "resumedSpill": true,
+    "syntheticUsageCalls": 9
+  },
+  "adaptive": {
+    "samePromptTokens": 20000,
+    "highHitPruned": true,
+    "lowHitKept": true,
+    "unknownKept": true,
+    "recallVerified": true
+  },
+  "perTool": {
+    "bashViaCLI": true,
+    "webObserve": true,
+    "webEnabled": true,
+    "webOff": true,
+    "webResume": true,
+    "before": 8536,
+    "after": 337,
+    "meteredCalls": 9
+  },
+  "wireBytes": {
+    "baseline": [
+      31443,
+      47125
+    ],
+    "live": [
+      31883,
+      32482,
+      32887
+    ],
+    "schemaAndOtherDelta": 440,
+    "longBaseline": [
+      31443,
+      47125,
+      47436,
+      47747,
+      48056,
+      48367
+    ],
+    "longLiveWithRecall": [
+      31883,
+      32482,
+      32887,
+      33196,
+      33507,
+      33816,
+      34127
+    ],
+    "longSaved": 38276,
+    "beforeRecallSaved": 14203,
+    "afterRecallSaved": -18684
+  },
+  "expiryBlocked": true,
+  "focusedPair": true,
+  "bytesBefore": 14863,
+  "bytesAfter": 272,
+  "baselineEqual": true,
+  "retainedExit": true,
+  "originalLogged": true,
+  "replacementsAfterResume": 1,
+  "sameSessionSpill": true,
+  "resumedUnseenLine": true,
+  "otherSessionBlocked": true,
+  "changedGrantBlocked": true,
+  "corruptBlocked": true,
+  "missingDefaultBlocked": true,
+  "sessionFallbackVerified": true,
+  "writeFailurePreserved": true,
+  "counts": {
+    "bash.samples": 14,
+    "bash.bytes": 129696,
+    "observed": 1,
+    "bash.candidates": 1,
+    "bash.potential": 14591,
+    "replaced": 8,
+    "bash.replaced": 8,
+    "bash.saved": 96763,
+    "recallAttempt": 11,
+    "verifiedSpill": 5,
+    "toolSuccess": 6,
+    "recallFailed": 5,
+    "toolFailure": 5,
+    "verifiedHistory": 1,
+    "retained": 1,
+    "repeat": 1,
+    "gateWaiting": 1,
+    "gateResumed": 2
+  }
+}

@@ -1,0 +1,97 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {Archive,preview} from '../storage/archive.ts'
+import {seeds} from '../eval/fixtures.mjs'
+
+const scope={workspace:'local',branch:'branch',session:'test',grant:'permission-v1'}
+const body='中文\nline 2\n🧑‍🔬\n'
+const sample=seeds()[0].sample
+const live={live:true,canRecall:()=>true}
+function setup(t,opt={}){
+  const db=new Archive(':memory:',opt)
+  t.after(()=>db.close())
+  return db
+}
+test('SQLite cold reopen, partial recall, expiry and sweep',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'ep-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  let now=100
+  const opt={clock:()=>now}
+  const file=join(dir,'test.sqlite')
+  const first=new Archive(file,opt)
+  const id=await first.put(scope,'call',body,100)
+  first.close()
+  const next=new Archive(file,opt)
+  try{
+    assert.equal(await next.read(scope,id),body)
+    assert.equal(await next.read(scope,id,{first:2,last:3}),'line 2\n🧑‍🔬')
+    assert.equal(await next.read(scope,id,{first:1,last:5}),null)
+    now=200
+    assert.equal(await next.read(scope,id),null)
+    assert.equal(next.sweep(),1)
+  }finally{next.close()}
+})
+test('scope and revocation have precedence over a live cache',async t=>{
+  let reads=0
+  const db=setup(t,{cache:{get:async()=>{reads++;return body},del:async()=>{throw Error('offline')}}})
+  const id=await db.put(scope,'call',body,5000)
+  for(const k of Object.keys(scope)){
+    const wrong={...scope,[k]:'other'}
+    assert.equal(await db.read(wrong,id),null)
+    assert.equal(await db.revoke(wrong,id),0)
+  }
+  assert.equal(reads,0)
+  assert.equal(await db.read(scope,id),body)
+  assert.equal(await db.revoke(scope,id),1)
+  assert.equal(await db.read(scope,id),null)
+  assert.equal(reads,1)
+})
+test('invalid, unavailable and timed-out cache fall back to canonical copy',async t=>{
+  for(const get of [async()=>body+'extra',async()=>{throw Error('offline')},()=>new Promise(()=>{})]){
+    const db=setup(t,{cache:{get,set:async()=>{}},cacheTimeoutMs:10})
+    const id=await db.put(scope,'call',body,5000)
+    assert.equal(await db.read(scope,id),body)
+    assert.equal(db.stats.invalid+db.stats.cacheError,1)
+    assert.equal(db.stats.archiveReads,1)
+  }
+})
+test('a revocation while awaiting a cache hit cannot escape',async t=>{
+  let resolve
+  const db=setup(t,{cache:{get:()=>new Promise(r=>resolve=r),del:async()=>{}}})
+  const id=await db.put(scope,'call',body,5000)
+  const pending=db.read(scope,id)
+  await db.revoke(scope,id)
+  resolve(body)
+  assert.equal(await pending,null)
+})
+test('observation and missing capability never write',async t=>{
+  let calls=0
+  const db=setup(t,{spill:{saveText:async()=>{calls++;throw Error()}}})
+  assert.equal((await preview(db,scope,sample)).reason,'observe')
+  assert.equal((await preview(db,scope,sample,{live:true})).reason,'no_recovery')
+  assert.equal(calls,0)
+  assert.equal((await preview(db,scope,sample,live)).text,sample.text)
+  assert.equal(calls,1)
+})
+test('spill missing, mismatched or denied returns original',async t=>{
+  for(const readText of [async()=>body,async()=>{throw Error('Permission denied')}]){
+    const spill={saveText:async({content})=>({locator:'test',bytes:Buffer.byteLength(content)}),readText}
+    const db=setup(t,{spill})
+    const p=await preview(db,scope,sample,live)
+    assert.equal(p.action,'keep')
+    assert.equal(p.text,sample.text)
+  }
+})
+test('verified preview is recoverable and rechecks permission before ready',async t=>{
+  const db=setup(t)
+  const p=await preview(db,scope,sample,live)
+  assert.equal(p.action,'ready')
+  assert.ok(p.text.includes(p.reference))
+  assert.equal(await db.read(scope,p.reference),sample.text)
+  let allowed=1
+  const denied=await preview(db,scope,sample,{live:true,canRecall:()=>allowed-->0})
+  assert.equal(denied.action,'keep')
+})

@@ -1,0 +1,290 @@
+{
+  "node": "v24.23.0",
+  "platform": "linux",
+  "sqlite": "3.54.1",
+  "results": [
+    {
+      "backend": "sqlite",
+      "times": [
+        {
+          "bytes": 8192,
+          "write": {
+            "n": 30,
+            "p50ms": 0.82,
+            "p95ms": 2.177
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.061,
+            "p95ms": 0.084
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.025,
+            "p95ms": 0.042
+          }
+        },
+        {
+          "bytes": 65536,
+          "write": {
+            "n": 30,
+            "p50ms": 0.953,
+            "p95ms": 2.703
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.125,
+            "p95ms": 0.147
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.067,
+            "p95ms": 0.083
+          }
+        },
+        {
+          "bytes": 524288,
+          "write": {
+            "n": 30,
+            "p50ms": 1.9,
+            "p95ms": 7.158
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.485,
+            "p95ms": 0.553
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.413,
+            "p95ms": 0.462
+          }
+        }
+      ],
+      "metrics": {
+        "hit": 0,
+        "miss": 0,
+        "cacheError": 0,
+        "invalid": 0,
+        "archiveReads": 198
+      },
+      "verified": 180,
+      "denied": 90,
+      "verifiedAfterReopen": 90,
+      "filesBytesAfterClose": 18014208
+    },
+    {
+      "backend": "sqlite+redis",
+      "times": [
+        {
+          "bytes": 8192,
+          "write": {
+            "n": 30,
+            "p50ms": 0.894,
+            "p95ms": 2.315
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.287,
+            "p95ms": 0.368
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.115,
+            "p95ms": 0.157
+          }
+        },
+        {
+          "bytes": 65536,
+          "write": {
+            "n": 30,
+            "p50ms": 0.989,
+            "p95ms": 2.227
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.337,
+            "p95ms": 0.471
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.207,
+            "p95ms": 0.272
+          }
+        },
+        {
+          "bytes": 524288,
+          "write": {
+            "n": 30,
+            "p50ms": 1.862,
+            "p95ms": 6.952
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 1.056,
+            "p95ms": 3.282
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.886,
+            "p95ms": 1.064
+          }
+        }
+      ],
+      "metrics": {
+        "hit": 99,
+        "miss": 99,
+        "cacheError": 0,
+        "invalid": 0,
+        "archiveReads": 99
+      },
+      "verified": 180,
+      "denied": 90,
+      "verifiedAfterReopen": 90,
+      "filesBytesAfterClose": 18014208
+    },
+    {
+      "backend": "dsh+index",
+      "times": [
+        {
+          "bytes": 8192,
+          "write": {
+            "n": 30,
+            "p50ms": 1.105,
+            "p95ms": 3.499
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.238,
+            "p95ms": 0.294
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.171,
+            "p95ms": 0.271
+          }
+        },
+        {
+          "bytes": 65536,
+          "write": {
+            "n": 30,
+            "p50ms": 1.192,
+            "p95ms": 2.809
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.273,
+            "p95ms": 0.547
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.211,
+            "p95ms": 0.404
+          }
+        },
+        {
+          "bytes": 524288,
+          "write": {
+            "n": 30,
+            "p50ms": 2.398,
+            "p95ms": 3.615
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.762,
+            "p95ms": 0.809
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.705,
+            "p95ms": 1.107
+          }
+        }
+      ],
+      "metrics": {
+        "hit": 0,
+        "miss": 0,
+        "cacheError": 0,
+        "invalid": 0,
+        "archiveReads": 198
+      },
+      "verified": 180,
+      "denied": 90,
+      "verifiedAfterReopen": 90,
+      "filesBytesAfterClose": 19775488
+    },
+    {
+      "backend": "dsh+index+redis",
+      "times": [
+        {
+          "bytes": 8192,
+          "write": {
+            "n": 30,
+            "p50ms": 1.167,
+            "p95ms": 2.479
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.392,
+            "p95ms": 0.481
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.103,
+            "p95ms": 0.176
+          }
+        },
+        {
+          "bytes": 65536,
+          "write": {
+            "n": 30,
+            "p50ms": 1.247,
+            "p95ms": 2.68
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 0.481,
+            "p95ms": 0.692
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.163,
+            "p95ms": 0.256
+          }
+        },
+        {
+          "bytes": 524288,
+          "write": {
+            "n": 30,
+            "p50ms": 2.064,
+            "p95ms": 4.36
+          },
+          "firstRead": {
+            "n": 30,
+            "p50ms": 1.125,
+            "p95ms": 1.294
+          },
+          "repeatRead": {
+            "n": 30,
+            "p50ms": 0.757,
+            "p95ms": 0.928
+          }
+        }
+      ],
+      "metrics": {
+        "hit": 99,
+        "miss": 99,
+        "cacheError": 0,
+        "invalid": 0,
+        "archiveReads": 99
+      },
+      "verified": 180,
+      "denied": 90,
+      "verifiedAfterReopen": 90,
+      "filesBytesAfterClose": 19775488
+    }
+  ],
+  "dsh": "0.3.0-rc.2",
+  "redis": "7.4.12",
+  "cacheDisconnectFallback": true
+}

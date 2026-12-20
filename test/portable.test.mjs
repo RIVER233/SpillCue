@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {mkdtempSync,mkdirSync,rmSync,existsSync,writeFileSync} from 'node:fs'
+import {join,resolve,dirname} from 'node:path'
+import {tmpdir} from 'node:os'
+import {plan} from '../dist/core/index.js'
+import extension from '../pi/index.js'
+
+function isolated(t){
+  const cwd=mkdtempSync(join(tmpdir(),'spillcue-'))
+  const store=join(cwd,'store')
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  function run(args,input='',where=cwd){
+    return spawnSync(process.execPath,[resolve(import.meta.dirname,'../cli.mjs'),...args],{
+      input,cwd:where,encoding:'utf8',env:{HOME:cwd,PATH:dirname(process.execPath),SPILLCUE_HOME:store}
+    })
+  }
+  return {run,cwd,store}
+}
+const shell='progress\n'.repeat(600)+'FAILED cart\n Expected: A\n Received: B'
+const preview=['preview','--session','demo','--json']
+test('pipes work without Pi or DSH, in distinct processes, scoped by cwd and session',t=>{
+  const {run,cwd}=isolated(t)
+  const other=join(cwd,'other');mkdirSync(other)
+  const p=JSON.parse(run(preview,shell).stdout)
+  assert.equal(p.action,'ready')
+  assert.ok(p.text.endsWith(' Received: B'))
+  const read=['recall','--session','demo',p.reference,'1','2']
+  assert.equal(run(read).stdout,'progress\nprogress')
+  assert.equal(run(read,'',other).status,1)
+  assert.equal(run(read.map(x=>x==='demo'?'another':x)).status,1)
+  assert.equal(run([...read.slice(0,5),'81']).status,1)
+  assert.equal(run(read.slice(0,5)).status,1)
+})
+test('Markdown keeps an introduction and complete multiword target with original line offsets',t=>{
+  const {run}=isolated(t)
+  const text='# Local notes\nOverview\n## Background\n'+'draft\n'.repeat(800)+'## License terms\nMIT\nKeep copyright.'
+  const p=JSON.parse(run([...preview,'--kind','markdown','--focus','License terms'],text).stdout)
+  assert.ok(p.text.includes('Overview')&&p.text.endsWith('MIT\nKeep copyright.'))
+  assert.ok(!p.text.includes('draft'))
+  assert.equal(run(['recall','--session','demo',p.reference,'4','4']).stdout,'draft')
+  assert.equal(JSON.parse(run([...preview,'--kind','markdown','--focus','missing'],text).stdout).text,text)
+  assert.equal(plan({id:'a',kind:'web',text,focus:{intent:'preview'},budget:512,complete:true,status:'ok'},'ref').action,'keep')
+})
+test('pipes protect original text when storage fails and reject invalid input',t=>{
+  const {run,store}=isolated(t)
+  const short='β\r\n'
+  assert.equal(run(preview.slice(0,-1),short).stdout,short)
+  assert.equal(existsSync(store),false)
+  writeFileSync(store,'not a directory')
+  assert.equal(run(preview.slice(0,-1),shell).stdout,shell)
+  assert.equal(run(preview,Buffer.from([255])).status,1)
+  assert.equal(run(['preview'],shell).status,1)
+  assert.equal(run([...preview,'--budget','-1'],shell).status,1)
+})
+test('Pi keeps errors, truncation, nested calls and results without enabled recovery intact',async t=>{
+  const {cwd,store}=isolated(t)
+  const previous=process.env.SPILLCUE_PI,home=process.env.SPILLCUE_HOME
+  process.env.SPILLCUE_PI='on'
+  process.env.SPILLCUE_HOME=store
+  t.after(()=>{
+    for(const [key,value] of [['SPILLCUE_PI',previous],['SPILLCUE_HOME',home]])
+      if(value===undefined)delete process.env[key];else process.env[key]=value
+  })
+  const handlers={}
+  let tool,active=['bash'],branch=[]
+  extension({registerCommand(){},registerTool(def){tool=def},getActiveTools:()=>active,on:(k,v)=>handlers[k]=v})
+  const ctx={cwd,sessionManager:{getSessionId:()=>'a',getHeader:()=>({id:'a',timestamp:'t',cwd}),
+    getBranch:()=>branch,getSessionFile:()=>'session'}}
+  const result={toolName:'bash',toolCallId:'test',content:[{type:'text',text:shell}]}
+  assert.equal(await handlers.tool_result(result,ctx),undefined)
+  active.push(tool.name)
+  for(const fields of [{isError:true},{parentToolCallId:'p'},{details:{truncation:{truncated:true}}},
+    {structuredContent:{truncated:true}},{structuredContent:{output:'other'}}])
+    assert.equal(await handlers.tool_result({...result,...fields},ctx),undefined)
+  assert.equal(existsSync(store),false)
+  const {content}=await handlers.tool_result(result,ctx)
+  const ref=content[0].text.match(/recall ([0-9a-f-]{36})\]/)[1]
+  const read=()=>tool.execute('read',{ref,first:1,last:1},undefined,undefined,ctx)
+  await assert.rejects(read)
+  branch=[{type:'message',message:{role:'toolResult',toolName:'bash',content}}]
+  assert.ok((await read()).content[0].text.endsWith('progress'))
+  active.push('another')
+  await assert.rejects(read)
+  handlers.session_shutdown({},ctx)
+})

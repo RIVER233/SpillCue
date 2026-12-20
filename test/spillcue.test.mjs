@@ -56,7 +56,7 @@ test('CLI defaults, saved profiles, per-tool overrides, invalid settings and cos
   const root=mkdtempSync(join(tmpdir(),'tt-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   function cli(...args){
-    return spawnSync(process.execPath,[resolve(import.meta.dirname,'../dsh/cli.mjs'),...args],
+    return spawnSync(process.execPath,[resolve(import.meta.dirname,'../cli.mjs'),...args],
       {env:{DSH_HOME:root,HOME:root},encoding:'utf8'})
   }
   const patch=()=>JSON.parse(cli('patch').stdout)[0].insert[0].config.tools
@@ -83,7 +83,7 @@ test('CLI defaults, saved profiles, per-tool overrides, invalid settings and cos
 test('offline QA compares independent answers, avoids leaking content and rejects duplicated sessions',t=>{
   const root=mkdtempSync(join(tmpdir(),'qa-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
-  const qa=(...args)=>spawnSync(process.execPath,[resolve(import.meta.dirname,'../dsh/cli.mjs'),'qa',...args],{encoding:'utf8'})
+  const qa=(...args)=>spawnSync(process.execPath,[resolve(import.meta.dirname,'../cli.mjs'),'qa',...args],{encoding:'utf8'})
   const result=qa('fixture').stdout
   const sample={test:'tests/cart.py::test_total',condition:'coupon applied',expected:'120 CNY',received:'100 CNY',line156:'OMITTED_EVIDENCE_7294'}
   function record(sessionId,answer,input){

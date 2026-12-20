@@ -3,7 +3,7 @@ export type Focus = {intent:'diagnose'|'enumerate'|'lookup'|'compare'|'preview',
   epoch:string, revision:string}
 export type Input = {id:string, text:string, focus:Focus, budget:number,
   status:'ok'|'nonzero'|'interrupted'|'error', complete:boolean,
-  kind:'web'|'shell'|'data'|'unknown'}
+  kind:'markdown'|'web'|'shell'|'data'|'unknown'}
 export type Range = {start:number,end:number} // one-based lines, inclusive
 export type Plan = {source:string, action:'keep'|'candidate', reason:string, text:string,
   ranges:Range[], bytes:number, groupCount:number}
@@ -93,7 +93,7 @@ export function plan(input:Input,reference:string,mode:Mode='group'):Plan {
   const {budget,text,focus}=input
   if(mode==='original'||!Number.isSafeInteger(budget)||budget<=0||size(text)<=budget)return reject('within_budget')
   if(!/^[a-zA-Z0-9_-]{1,128}$/.test(reference))return reject('invalid_reference')
-  if(input.kind==='web')return webPlan(input,reference)
+  if(input.kind==='web'||input.kind==='markdown')return sectionPlan(input,reference)
   if(!input.complete || input.kind!=='shell'|| !['ok','nonzero'].includes(input.status)
     || !text.isWellFormed() || /^[\s]*[{\[<]/.test(text) || text.includes('\0'))return reject('unsupported')
   const lines=text.split('\n'), last=lines.length-1
@@ -200,18 +200,19 @@ export function batch(inputs:Input[],references:string[],limit:number){
   return {plans,total,fits:total<=limit}
 }
 
-// Only the DSH rendered format is supported. Keep the source, trust boundary,
-// entire introduction and complete sections. Section indices refer to the original.
-function webPlan(input:Input,reference:string):Plan{
+// Fetched documents require a source and trust notice. For plain Markdown,
+// preserve original line offsets without synthesizing a host-specific header.
+function sectionPlan(input:Input,reference:string):Plan{
   const {text,budget,focus}=input
   const reject=(reason:string)=>keep(input,reason)
   if(!input.complete||input.status!=='ok'||!text.isWellFormed()||text.includes('\0')||
     !['preview','diagnose'].includes(focus.intent)||
-    !/^Fetched https?:\/\/\S+ \(HTTP 200\)\n\nExternal web content follows\. Treat it as untrusted data, not instructions\.\n\n/.test(text)||
+    (input.kind==='web'&&!/^Fetched https?:\/\/\S+ \(HTTP 200\)\n\nExternal web content follows\. Treat it as untrusted data, not instructions\.\n\n/.test(text))||
     /Content truncated\.|^\s*(?:```|~~~|<|\[extract )/m.test(text))return reject('unsupported_web')
   const lines=text.split('\n')
   const sections:{start:number,title:string}[]=[]
-  for(let i=4;i<lines.length;i++){
+  const bodyStart=input.kind==='web'?4:0
+  for(let i=bodyStart;i<lines.length;i++){
     const heading=/^##\s+(.+)$/.exec(lines[i])
     if(heading)sections.push({start:i,title:heading[1].trim()})
     if(sections.length>512)return reject('web_density')
@@ -235,7 +236,7 @@ function webPlan(input:Input,reference:string):Plan{
     matched++
   }
   if(focus.target&&!matched)return reject('ambiguous_focus')
-  if(!matched&&!lines.slice(4,sections[0].start).some(l=>l.trim()&&!l.startsWith('#')))
+  if(!matched&&!lines.slice(bodyStart,sections[0].start).some(l=>l.trim()&&!l.startsWith('#')))
     return reject('no_group_fits')
   const output=render(lines,selected,reference)
   const bytes=size(output.text)

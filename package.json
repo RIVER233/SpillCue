@@ -1,6 +1,6 @@
 {
   "name": "spillcue",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "engines": {
     "node": ">=24.9.0"
@@ -16,7 +16,8 @@
     "pretest": "npm run build",
     "patch": "node dsh/patch.mjs",
     "cost": "node pricing/cli.mjs",
-    "speed": "npm run build && node eval/speed.mjs"
+    "speed": "npm run build && node eval/speed.mjs",
+    "test:pi": "npm run build && node eval/pi.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
@@ -34,7 +35,11 @@
     "dist",
     "dsh",
     "pricing",
-    "LICENSE"
+    "LICENSE",
+    "cli.mjs",
+    "pi",
+    "local",
+    "README.zh-CN.md"
   ],
   "exports": {
     ".": "./dist/core/index.js",
@@ -42,18 +47,21 @@
     "./archive": "./dist/storage/archive.js",
     "./connectors": "./dist/storage/connectors.js",
     "./dsh": "./dsh/index.mjs",
-    "./pricing": "./pricing/index.mjs"
+    "./pricing": "./pricing/index.mjs",
+    "./pi": "./pi/index.js"
   },
   "bin": {
-    "spillcue": "./dsh/cli.mjs"
+    "spillcue": "./cli.mjs"
   },
-  "description": "SpillCue — reversible Bash and web_fetch previews for DeepSeek Harness",
+  "description": "Reversible previews for tool results in shell pipelines, Node.js, Pi and DeepSeek Harness",
   "license": "MIT",
   "keywords": [
     "deepseek-harness",
     "dsh",
     "context-pruning",
     "tool-results",
-    "spill"
+    "spill",
+    "pi-coding-agent",
+    "cli"
   ]
 }

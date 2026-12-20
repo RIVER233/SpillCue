@@ -6,7 +6,7 @@
 
 ## 命令行查询
 
-可通过 `spillcue cost` 或源码中的 `node dsh/cli.mjs cost` 查看，支持在当前 DSH_HOME 下按 session:ID 查找已持久化的会话，也可传文件路径。两份输入时返回原始任务、剪枝后任务、节省金额和百分比。负数表示多花，基线为零时百分比为 null。只给一份输入则输出明细。
+可通过 `spillcue cost` 或源码中的 `node cli.mjs cost` 查看，支持在当前 DSH_HOME 下按 session:ID 查找已持久化的会话，也可传文件路径。两份输入时返回原始任务、剪枝后任务、节省金额和百分比。负数表示多花，基线为零时百分比为 null。只给一份输入则输出明细。
 
 ```bash
 spillcue cost --list

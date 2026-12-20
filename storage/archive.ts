@@ -130,7 +130,7 @@ export async function preview(archive:Archive,scope:Scope,input:Input,
     if(opts.accept&&!opts.accept(trial))return keep(input,'adaptive_hold')
     if(!opts.canRecall?.())return keep(input,'no_recovery')
     const {text,kind}=input
-    id=await archive.put(scope,input.id,text,opts.ttlMs??3600000,kind==='web'?'web_fetch':'bash')
+    id=await archive.put(scope,input.id,text,opts.ttlMs??3600000,kind==='web'?'web_fetch':kind==='markdown'?'markdown':'bash')
     // The trial's UUID placeholder and actual UUID have equal ASCII length.
     // Substitute only the reference in the generated first line.
     if(await archive.read(scope,id)===text&&opts.canRecall()){

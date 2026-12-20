@@ -105,7 +105,7 @@ function rejected(run){
 }
 const web={name:'web_fetch',input:{url:'https://example.org/docs'}}
 await writeFile(join(base,'fixture.mjs'),"export const name='local-fetch-fixture'\nexport const inject=['web']\nexport function apply(ctx){\n  ctx.web.registerFetchProvider({id:'fixture',available:()=>true,async fetch(req){\n    return {url:'https://example.org/docs',statusCode:200,truncated:false,body:{kind:'text',\n      content:'# Guide\\nLicense overview.\\n\\n## Details\\n'+ 'Details for offline test.\\n'.repeat(320)+'UNSEEN_LINE\\n\\n## Limits\\nUse 128 units only in test mode.\\n'}}\n  }})\n}")
-const cliPath=resolve(plugin,'../cli.mjs')
+const cliPath=resolve(plugin,'../../cli.mjs')
 function cli(...args){
   return execFileSync(process.execPath,[cliPath,...args],{encoding:'utf8',env:{HOME:base,DSH_HOME:home}})
 }

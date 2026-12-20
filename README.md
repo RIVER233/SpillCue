@@ -1,74 +1,135 @@
 # SpillCue
 
-*Reversible previews for Bash logs and web pages in DeepSeek Harness. Keep the evidence and retrieve omitted lines on demand.*
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/RIVER233/SpillCue/releases) · [MIT](LICENSE)
 
-**让 DSH 记住测试为什么失败，需要细节时再取回原文。**
+**Keep the failure, skip the progress log, and read the original lines when you need them.**
 
-SpillCue 是 DeepSeek Harness 的本地插件。它把新产生的 Bash 长日志和网页正文整理成带行号的摘录。DSH 保存原文，模型可以按行回查。同一会话重启后，仍能找到当时的输出。
+SpillCue turns long tool results into excerpts with explicit gaps. Related evidence stays together. Each excerpt carries a reference to the output captured at the time of the call. You can check a missing line even if the underlying file has changed.
 
-例如，一次测试跑出了 500 行日志。模型先看到这几行，引用已缩写。
+Use it from a shell or Node.js, or load it into Pi or DeepSeek Harness (DSH). The standalone CLI works offline with no model, API key, or agent installation.
 
-```text
-[extract 501 lines | recall <ref>]
-[omit 1-249]
-FAILED tests/cart.py::test_total
- Expected: 120 CNY
- Received: 100 CNY
- Condition: coupon applied
-[omit 254-500]
-[exit code: 1]
-```
+| Entry point | Inputs | Recovery |
+|---|---|---|
+| [CLI](#try-it-offline) | UTF-8 shell logs and Markdown on stdin | `spillcue recall` from the same directory and session |
+| [Node.js](#embed-in-another-agent) | Tool results supplied by your application | SQLite or your own spill store, scoped by the host |
+| [Pi](#pi-coding-agent) | Successful, complete Bash text results | `spillcue_recall` on the current session branch |
+| [DSH](#deepseek-harness) | Bash and `web_fetch` | `evidence_recall` backed by DSH spill and a SQLite index |
 
-需要第 156 行时，模型可以调用 `evidence_recall`，传入引用和行号。即使日志文件后来被覆盖，读到的仍是这次运行留下的记录。
+## Install
 
-## 快速试用
-
-需要本机已有可用的 `dsh`。已验证 Linux / WSL、Node 24.23.0、DSH 0.3.0-rc.2 headless。下载发布包后，在存放文件的目录安装。
+Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.0/spillcue-0.6.0.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
 
 ```bash
-npm install --global ./spillcue-0.5.0.tgz
-spillcue status
+npm install --global ./spillcue-0.6.0.tgz
+spillcue --help
 ```
 
-也可以在源码目录试用。以下函数只在当前 Bash 终端生效。
+Or try the source checkout for the current Bash session.
 
 ```bash
 npm ci
 npm run build
 SPILLCUE_DIR="$PWD"
-spillcue() { node "$SPILLCUE_DIR/dsh/cli.mjs" "$@"; }
-spillcue status
+spillcue() { node "$SPILLCUE_DIR/cli.mjs" "$@"; }
 ```
 
-在可信项目中先观察一次。以下 `run` 会使用本机 DSH 的工具权限和模型配置，可能产生 API 费用。
+## Try it offline
+
+This example generates a synthetic test log. Capture the preview once and use its reference from another process.
+
+```bash
+excerpt=$(spillcue qa fixture | spillcue preview --session demo)
+printf '%s\n' "$excerpt"
+ref=$(printf '%s\n' "$excerpt" | sed -n '1s/.*recall \([0-9a-f-]*\)\].*/\1/p')
+spillcue recall --session demo "$ref" 156 156
+```
+
+The preview looks like this, with the reference shortened.
+
+```text
+[extract 261 lines | recall <ref>]
+[omit 1-249]
+FAILED tests/cart.py::test_total
+ Expected: 120 CNY
+ Received: 100 CNY
+ Condition: coupon applied
+[omit 254-261]
+```
+
+The recovered line is `OMITTED_EVIDENCE_7294`. You can also copy the reference from the header directly. Line numbers are 1-based and inclusive.
+
+```bash
+spillcue preview --session build --focus tests/cart.py::test_total --budget 1200 < test.log
+spillcue preview --session docs --kind markdown --focus "Rate limits" < guide.md
+```
+
+- Use `--json` for a machine-readable result. A `ready` result includes `reference`, `ranges`, and `text`. A `keep` result returns the original text and a reason.
+- Shell mode recognizes test assertions, Python tracebacks, and VALUE, LIMIT, and NOTE records. Supply the complete command output. The filter never executes it.
+- Markdown mode keeps the introduction and complete level-two sections. Supply at least two `##` headings. An explicit focus must match one heading exactly. Unsupported structures, fenced code and failed storage checks keep the full input.
+- Each input must be valid UTF-8 up to 4 MiB. Preview budgets range from 512 to 8,000 bytes, default 4,000. Oversized or invalid input fails with a nonzero exit status. Each read returns at most 80 lines.
+
+## Embed in another agent
+
+Install the same tarball in your project without `--global`. The core and archive have no dependency on Pi or DSH. This example uses an in-memory store for one process.
+
+```js
+import { Archive, preview } from 'spillcue/archive'
+
+const db = new Archive(':memory:')
+const scope = { workspace: 'project', session: 'run-1', branch: 'main', grant: 'local' }
+try {
+  const result = await preview(db, scope, {
+    id: 'call-1', kind: 'shell', status: 'ok', complete: true, budget: 800,
+    text: 'progress\n'.repeat(500) + 'FAILED cart\n Expected: 2\n Received: 1',
+    focus: { intent: 'preview', epoch: '1', revision: '1' }
+  }, { live: true, canRecall: () => true })
+  if (result.action === 'ready') {
+    console.log(result.text)
+    console.log(await db.read(scope, result.reference, { first: 501, last: 503 }))
+  }
+} finally {
+  db.close()
+}
+```
+
+For production, derive the scope from trusted host state, check permissions again on every read, and replace the demo callback with a real check that recovery is available. Treat recovered content as untrusted. See [core and storage interfaces](docs/core.md).
+
+## Pi coding agent
+
+With `pi` on PATH, start a session using one of these commands. Host commands use your configured model and permissions and may incur charges.
+
+```bash
+spillcue pi --observe
+spillcue pi --on
+spillcue pi --recover --session SESSION_ID
+```
+
+The wrapper loads a [Pi extension](https://docs.pi.dev/latest/extensions) for this invocation. Observation is the default. Use `/spillcue` inside Pi for session counts. In print mode observation writes a summary to stderr. To focus on a particular test, start your prompt with `[focus tests/cart.py::test_total]`.
+
+With `--on`, successful top-level Bash results over 4,000 bytes are eligible. The extension keeps errors, truncated results, nested tool calls, and mixed content intact. If you specify `--tools`, include both `bash` and `spillcue_recall`. Recovery requires the same working directory, session, active tool names and an excerpt on the current branch. Use `--recover` to read existing references without creating new ones.
+
+## DeepSeek Harness
+
+Use a trusted project with `dsh` on PATH. Only these DSH settings persist across invocations.
 
 ```bash
 spillcue use observe
-spillcue run --json "运行测试并分析失败原因"
+spillcue run --json "Run the tests and explain the failure"
 spillcue status
-```
-
-`status` 分别显示 Bash 和 WebFetch 可缩减的正文大小与已经减少的字节数。观察时保留全部结果，统计仅记录数字。根据自己的任务选择开关。
-
-```bash
 spillcue set bash on
 spillcue set webfetch observe
-spillcue run --session-id "$SESSION_ID" "再跑一次测试，核对优惠券生效条件"
+spillcue run --session-id "$SESSION_ID" "Check the condition that led to the failure"
 ```
 
-SESSION_ID 使用首次 `--json` 输出的 sessionId。开关按 DSH_HOME 共享，在下次 `spillcue run` 生效。直接运行 `dsh` 沿用宿主设置。每个工具只启用一个改写插件。
+Set `SESSION_ID` from the first run's JSON output. Changes apply to the next `spillcue run` sharing the same DSH home. Plain `dsh` invocations keep their own settings. Use `spillcue recover --session-id "$SESSION_ID" "Check line 156"` for read-only recovery.
 
-## 选择策略
-
-| 模式 | 适用场景 |
+| Mode | Behavior |
 |---|---|
-| `observe` | 首次试用。保留原文并统计候选量 |
-| `on` | 连续调试或反复读文档。符合条件时生成预览 |
-| `auto` | 长会话。首次成功自动摘要后处理后续新结果 |
-| `adaptive` | 可选实验。用缓存命中情况和指定单价判断是否值得剪 |
-| `off` | 需要逐字核对。跳过该工具的统计和剪枝 |
-
-日常建议从 observe 开始，常用工具直接开 on。auto 等待的是 DSH 成功写入并应用的自动摘要，手动压缩和单独的原生剪枝会保持等待状态。
+| `observe` | Keep full results and count potential byte savings |
+| `on` | Preview eligible results after verifying storage |
+| `auto` | Start after a successful automatic DSH summary, including on resume |
+| `adaptive` | Experimental opt-in based on token usage and a chosen tariff |
+| `off` | Skip this tool |
 
 ```bash
 spillcue preset
@@ -79,48 +140,31 @@ spillcue save my-work
 spillcue use my-work
 ```
 
-内置 observe、debug、research、auto 和 off。debug 开 Bash，research 开 WebFetch，另一项保持观察。每个工具可设 512–8,000 字节，含提示。Bash 默认 4,000，WebFetch 默认 6,000。自定义名称以小写字母开头，支持数字、下划线和短横线，最长 32 字符。
+The debug preset enables Bash and observes web fetches. Research does the reverse. The other presets apply observe, auto or off to both tools. Budgets include the recovery hint. Web previews preserve the URL, HTTP status, trust notice and Markdown sections. Use a single-word focus such as `[focus Limits]` at the start of the prompt. DSH recovery checks the original workspace, session, permission preset and sandbox.
 
-### 可选实验 · 缓存感知
+### Costs and quality
 
 ```bash
 spillcue cost --list
-spillcue set bash adaptive deepseek-flash:peak
-spillcue set webfetch adaptive deepseek-flash:peak 6000
-spillcue status
-```
-
-请选本次任务的真实费率。所有内置预设默认关闭这项实验。它只做一次比较，**本次少发送的新输入预估费用，能否覆盖一次与刚才同价的额外模型调用？** 通过才剪枝。缓存读得越便宜，假设的额外调用成本通常越低。没有可靠的同一步缓存用量时保留原文。状态里可以查看通过、收益不足和用量不足的次数。
-
-这个规则适合想试验回查成本的用户。它使用 DSH 的 token 估算和调用记录，不预测模型会不会回查，也不保证实际省钱。用 `spillcue set bash on` 即可切回固定策略。[查看判断方式和局限](docs/integration.md)
-
-## 支持的证据和回查
-
-- **Bash** 支持纯文本测试断言、Python 异常堆栈、带单位或条件的 VALUE、LIMIT、NOTE 记录。用 `[focus tests/cart.py::test_total]` 开头可指定用例。
-- **WebFetch** 支持 DSH 返回的完整文本网页，正文至少含两个 Markdown 二级标题。保留网址、HTTP 状态、外部内容信任提示、导言和完整章节。用 `[focus Limits]` 开头可指定唯一标题。焦点使用单个无空格标识。
-- **原文保护** 工具错误、图文、已标记截断的结果和存储校验失败的内容沿用原文。需要逐项核对复杂条件时可选择 observe。
-- **续接** 原文先写入 DSH spill，校验后才替换。使用相同工作目录、顶层会话、权限和沙箱范围。每次取回 1–80 行，最多 6,000 字节。关闭剪枝后可以单独回查。
-
-```bash
-spillcue recover --session-id "$SESSION_ID" "核对上一条日志省略的第 156 行"
-```
-
-引用默认有效 24 小时。原文也保存在 DSH 会话中，清理跟随宿主策略。私有目录为 `$DSH_HOME/spillcue`，未设置时用 `~/.dsh/spillcue`。预设、累计计数和 SQLite 索引均保存在本地。请保护会话和 spill 文件，它们可能包含敏感内容。
-
-## 自己测一次
-
-先检查答案，再看费用。用[五项问答自测](docs/self-test.md)对比同一任务的关键事实、遗漏行、回查次数和步骤费用。也可用自己的两份独立会话估算费用差额。
-
-```bash
+spillcue cost deepseek-flash:peak before.jsonl after.jsonl
 spillcue cost deepseek-flash:peak session:BEFORE_ID session:AFTER_ID
+spillcue set bash adaptive deepseek-flash:peak
 ```
 
-短任务多一次回查，可能比保留全文更贵。固定脚本中短任务的请求体增加了 23.8%，继续跑四步的任务减少了 14.2%。这是本机替身收到的字节量。自己的模型是否受益，请用自己的任务判断。
+Use your actual tariff. JSONL accepts one usage object per call. Session IDs refer to DSH. Positive `saved` means the second run cost less at the chosen rates. Totals include reported cache reads and writes. Byte savings alone cannot establish billing savings.
 
-**维护方式**　这是一个按现状提供的实验工具。请固定已验证版本，自行评测和维护派生版本。项目没有持续适配计划，也不承诺答疑、修复时限或合并请求。测试数据可在本机保留，无需提交原始对话或日志。
+Adaptive mode compares the estimated value of the new input removed with the price of one more call at the current step's usage mix. It keeps the original if cache usage is unknown or the margin is too small. No built-in preset enables this experiment. Use `spillcue set bash on` to return to fixed rules.
 
-[计费说明](docs/cost.md) · [验证记录](docs/integration.md) · [存储对照](docs/results.md) · [核心接口](docs/core.md)
+## Storage and limits
 
-## License
+Standalone and Pi use separate SQLite files under `~/.spillcue`. To override this, set `SPILLCUE_HOME` to an absolute private directory. The CLI session label scopes lookups within a trusted local account. Anyone with access to the database can read its contents. DSH uses its own spill service and `$DSH_HOME/spillcue` (default `~/.dsh/spillcue`).
+
+References expire after 24 hours. Expiration does not erase every copy from disk or from host transcripts. Keep these files private. Avoid running multiple filters on the same tool. When every detail matters, use the original output.
+
+## Verification and maintenance
+
+Tested on Linux / WSL with Node 24.23.0, Pi 1.10.0 and DSH 0.3.0-rc.2. The [integration tests](docs/portable.md) use real host processes with a loopback model stub. They verify what the model receives and what can be recovered. Evaluate answer quality and API costs on representative tasks before enabling previews.
+
+Provided as-is. Pin a verified version. There is no ongoing host compatibility or support commitment.
 
 [MIT](LICENSE) © 2026 SpillCue contributors.

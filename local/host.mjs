@@ -68,12 +68,14 @@ export function spawnHost(name,args,options={}){
   if(!file)return spawnSync(name,args,options)
   if(!batch.test(file))return spawnSync(file,args,options)
   try{
+    const comspec=setting(env,'ComSpec')??process.env.ComSpec??'cmd.exe'
     const line='"'+escapePercent(file)+'" '+args.map(batchArgument).join(' ')
     const command='/d /e:on /v:off /s /c "'+line+'"'
     // cmd.exe truncates long command lines. Fail before spawning rather than
     // letting a truncated quote or argument change what reaches the shim.
-    if(command.length>maxCommandLine)throw Error('Host command line exceeds the Windows cmd.exe limit')
-    return spawnSync(setting(env,'ComSpec')??process.env.ComSpec??'cmd.exe',
+    if(comspec.length+1+command.length>maxCommandLine)
+      throw Error('Host command line exceeds the Windows cmd.exe limit')
+    return spawnSync(comspec,
       ['/d','/e:on','/v:off','/s','/c','"'+line+'"'],
       {...options,windowsVerbatimArguments:true})
   }catch(error){

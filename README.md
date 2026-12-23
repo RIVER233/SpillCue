@@ -15,12 +15,14 @@ Use it from a shell or Node.js, or load it into Pi or DeepSeek Harness (DSH). Th
 | [Pi](#pi-coding-agent) | Successful, complete Bash text results | `spillcue_recall` on the current session branch |
 | [DSH](#deepseek-harness) | Bash and `web_fetch` | `evidence_recall` backed by DSH spill and a SQLite index |
 
+Start with zero risk: try the [offline CLI](#try-it-offline) on synthetic logs or launch `spillcue pi --observe`, which logs eligibility without altering model input. Byte reduction does not guarantee lower API bills; evaluate on your own model and tasks before enabling previews.
+
 ## Install
 
-Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.0/spillcue-0.6.0.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
+Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.1/spillcue-0.6.1.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
 
 ```bash
-npm install --global ./spillcue-0.6.0.tgz
+npm install --global ./spillcue-0.6.1.tgz
 spillcue --help
 ```
 
@@ -72,7 +74,15 @@ spillcue preview --session docs --kind markdown --focus "Rate limits" < guide.md
 
 Pester 3 through 6 result lines are recognized, including start markers, colour codes and collected `[0]` failure details. Matching ignores CRLF and a leading BOM. Focus matching accepts either slash direction and ignores case for Windows paths. Inputs with a UTF-16 LE/BE BOM, such as a Windows PowerShell redirect, are decoded first.
 
-PowerShell does not implement `<` redirection. Use `cmd.exe` for that form, or in PowerShell 7 pipe a UTF-8 file with `Get-Content -Raw`. `spillcue pi` and `spillcue run` start npm's `.cmd` shims through `cmd.exe`; arguments keep their spaces, quotes and literal percent signs. NUL, line breaks and other control characters except tabs are rejected because `cmd.exe` treats some as syntax, and oversized command lines are rejected before `cmd.exe` can truncate them. The POSIX private-directory check is skipped on Windows; restrict the archive directory with NTFS permissions. The Pi and DSH host evaluation scripts still use POSIX wrappers and are run under Linux/WSL.
+PowerShell does not implement `<` redirection. Use `cmd.exe` for that form, or in PowerShell 7 pipe a UTF-8 file with `Get-Content -Raw`. `spillcue pi` and `spillcue run` start npm's `.cmd` shims through `cmd.exe`; arguments keep their spaces, quotes and literal percent signs. NUL, line breaks and other control characters except tabs are rejected because `cmd.exe` treats some as syntax, and oversized command lines are rejected before `cmd.exe` can truncate them.
+
+Recommended scope on Windows: use native Windows for the core library and standalone CLI, and use Linux/WSL2 for Pi and DSH host integration and evaluation scripts. The POSIX private-directory check is skipped on Windows; restrict the archive directory to your account with NTFS permissions:
+
+```powershell
+$dir = if ($env:SPILLCUE_HOME) { $env:SPILLCUE_HOME } else { Join-Path $HOME '.spillcue' }
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+icacls $dir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"
+```
 
 ## Embed in another agent
 

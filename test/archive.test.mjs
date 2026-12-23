@@ -95,3 +95,21 @@ test('verified preview is recoverable and rechecks permission before ready',asyn
   const denied=await preview(db,scope,sample,{live:true,canRecall:()=>allowed-->0})
   assert.equal(denied.action,'keep')
 })
+test('concurrent WAL writers stay recoverable and closed archive fails open',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'ep-wal-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const file=join(dir,'shared.sqlite')
+  const a=new Archive(file), b=new Archive(file)
+  try{
+    const jobs=Array.from({length:12},(_,i)=>preview(i%2?a:b,scope,{...sample,id:'call-'+i},live))
+    const results=await Promise.all(jobs)
+    for(const r of results){
+      assert.equal(r.action,'ready')
+      assert.equal(await (r.source.endsWith('0')?b:a).read(scope,r.reference),sample.text)
+    }
+  }finally{a.close();b.close()}
+  const failed=await preview(a,scope,sample,live)
+  assert.equal(failed.action,'keep')
+  assert.equal(failed.reason,'verification_failed')
+  assert.equal(failed.text,sample.text)
+})

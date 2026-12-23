@@ -15,12 +15,14 @@ SpillCue 把长日志与 Markdown 文档整理成摘录，标出省略的行号�
 | Pi | 成功返回的完整 Bash 文本 | 当前会话分支的 `spillcue_recall` |
 | DSH | Bash 和 `web_fetch` | 通过 `evidence_recall` 读取 DSH spill |
 
+零风险上手：先用[独立 CLI](#先试试本地命令) 试跑合成日志，或以 `spillcue pi --observe` 启动观察模式（只统计不修改模型输入）。字节减少不等于账单减少，开启预览前请用真实模型与任务做 A/B 验证。
+
 ## 安装
 
-独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.0/spillcue-0.6.0.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
+独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.1/spillcue-0.6.1.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
 
 ```bash
-npm install --global ./spillcue-0.6.0.tgz
+npm install --global ./spillcue-0.6.1.tgz
 spillcue --help
 ```
 
@@ -72,7 +74,15 @@ spillcue preview --session docs --kind markdown --focus "Rate limits" < guide.md
 
 支持 Pester 3–6 的结果行，包括开始标记、颜色码和收集到的 `[0]` 失败详情。匹配时忽略 CRLF 与行首 BOM。Windows 路径焦点可以使用正斜杠或反斜杠，且不区分大小写。带 UTF-16 LE/BE BOM 的输入（例如 Windows PowerShell 重定向）会先解码。
 
-PowerShell 不支持 `<` 重定向；这种写法请在 `cmd.exe` 中运行，或在 PowerShell 7 中用 `Get-Content -Raw` 管道输入 UTF-8 文件。`spillcue pi` 和 `spillcue run` 会通过 `cmd.exe` 启动 npm 的 `.cmd` 包装脚本，参数中的空格、引号和百分号会原样保留。NUL、换行和其他控制字符（制表符除外）会被拒绝，因为 `cmd.exe` 会把其中一些当作语法；超长命令行也会在交给 `cmd.exe` 前被拒绝，避免截断改变参数。Windows 上不会检查 POSIX 目录权限位；请用 NTFS 权限限制存档目录。Pi 与 DSH 的宿主评测脚本仍使用 POSIX 包装，只在 Linux/WSL 中运行。
+PowerShell 不支持 `<` 重定向；这种写法请在 `cmd.exe` 中运行，或在 PowerShell 7 中用 `Get-Content -Raw` 管道输入 UTF-8 文件。`spillcue pi` 和 `spillcue run` 会通过 `cmd.exe` 启动 npm 的 `.cmd` 包装脚本，参数中的空格、引号和百分号会原样保留。NUL、换行和其他控制字符（制表符除外）会被拒绝，因为 `cmd.exe` 会把其中一些当作语法；超长命令行也会在交给 `cmd.exe` 前被拒绝，避免截断改变参数。
+
+Windows 推荐范围：原生 Windows 用于核心库和独立 CLI；Pi 与 DSH 宿主集成及评测脚本建议在 Linux/WSL2 中运行。Windows 上不会检查 POSIX 目录权限位；可用 NTFS 权限将存档目录收紧到当前用户：
+
+```powershell
+$dir = if ($env:SPILLCUE_HOME) { $env:SPILLCUE_HOME } else { Join-Path $HOME '.spillcue' }
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+icacls $dir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"
+```
 
 ## 接入其他 Agent
 

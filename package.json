@@ -36,6 +36,7 @@
     "dsh",
     "pricing",
     "LICENSE",
+    "SECURITY.md",
     "cli.mjs",
     "pi",
     "local",

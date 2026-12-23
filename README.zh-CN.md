@@ -191,6 +191,8 @@ spillcue recover --session-id "$SESSION_ID" "核对上一条日志省略的第 1
 
 在 Linux / WSL、Node 24.23.0 下，使用 Pi 1.10.0 和 DSH 0.3.0-rc.2 真实进程配合本机模型替身验证了剪枝与回查。核心与独立 CLI 测试也在原生 Windows、Node 24.22.3 下通过。详见[跨宿主验证说明](docs/portable.md)。
 
+安全性按本地单用户边界评估，不把 SpillCue 当作 Pi 或 DSH 的沙箱。请阅读[安全模型与独立审查指南](docs/threat-model.md)，并按 [SECURITY.md](SECURITY.md) 私下报告疑似漏洞。公开 CI 在 Linux/WSL 和原生 Windows 运行开源测试，包括 Windows 批处理参数保真与注入边界、控制字符和命令行长度拒绝、ANSI/路径解析以及失败开放行为的回归检查。这些测试只针对特定性质提供证据，不保证不存在绕过。范围更广的无害对抗语料以及针对维护者私有安装宿主的检查在独立私有 CI 中运行，不隐藏任何公开产品行为。
+
 ## 自己测一次
 
 先检查答案，再看费用。用[五项问答自测](docs/self-test.md)对比同一任务的关键事实、遗漏行、回查次数和步骤费用。也可用自己的两份独立会话估算费用差额。

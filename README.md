@@ -171,6 +171,8 @@ References expire after 24 hours. Expiration does not erase every copy from disk
 
 Tested on Linux / WSL with Node 24.23.0, Pi 1.10.0 and DSH 0.3.0-rc.2. Core and standalone tests also pass on native Windows with Node 24.22.3. The [integration tests](docs/portable.md) use real host processes with a loopback model stub. They verify what the model receives and what can be recovered. Evaluate answer quality and API costs on representative tasks before enabling previews.
 
+Security is reviewed as a local single-user boundary, not as a sandbox for Pi or DSH. Read the [security model and independent review guide](docs/threat-model.md); report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Public CI runs the open-source tests on Linux/WSL and native Windows, including regression checks for Windows batch argument preservation and injection boundaries, control-character and command-length rejection, ANSI/path parsing, and failure-open behavior. These tests are evidence for specific properties, not a guarantee that no bypass exists. A broader non-destructive adversarial corpus and checks against maintainers' privately installed hosts run in separate private CI; they do not hide any public product behavior.
+
 Provided as-is. Pin a verified version. There is no ongoing host compatibility or support commitment.
 
 [MIT](LICENSE) © 2026 SpillCue contributors.

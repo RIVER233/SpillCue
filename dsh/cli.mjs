@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {rates} from '../pricing/index.mjs'
-import {spawnSync} from 'node:child_process'
+import {spawnHost} from '../local/host.mjs'
 import {accessSync,readFileSync,writeFileSync,mkdirSync,renameSync,lstatSync,unlinkSync} from 'node:fs'
 import {createReadStream} from 'node:fs'
 import {createInterface} from 'node:readline'
@@ -123,7 +123,7 @@ function run(tools,args,recover){
   const tmp=join(root,'run-'+randomUUID()+'.yml')
   writeFileSync(tmp,data,{flag:'wx',mode:0o600})
   try{
-    const result=spawnSync('dsh',['--profile','headless','--patch',tmp,...args],{stdio:'inherit'})
+    const result=spawnHost('dsh',['--profile','headless','--patch',tmp,...args],{stdio:'inherit'})
     if(result.error)throw result.error
     process.exitCode=result.status??1
   }finally{unlinkSync(tmp)}

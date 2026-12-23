@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {fileURLToPath} from 'node:url'
-import {spawnSync} from 'node:child_process'
+import {spawnHost} from './local/host.mjs'
 
 const [cmd,...args]=process.argv.slice(2)
 if(cmd==='preview'||cmd==='recall'){
@@ -9,8 +9,10 @@ if(cmd==='preview'||cmd==='recall'){
 }else if(cmd==='pi'){
   const entry=fileURLToPath(new URL('./pi/index.js',import.meta.url))
   const mode=['--observe','--on','--recover'].includes(args[0])?args.shift().slice(2):'observe'
-  const child=spawnSync('pi',['-e',entry,...args],{stdio:'inherit',env:{...process.env,SPILLCUE_PI:mode}})
-  if(child.error)console.error('Could not launch pi. Check that the Pi coding agent is on PATH.')
+  const child=spawnHost('pi',['-e',entry,...args],{stdio:'inherit',env:{...process.env,SPILLCUE_PI:mode}})
+  if(child.error)console.error(child.error.code==='ENOENT'
+    ? 'Could not launch pi. Check that the Pi coding agent is on PATH.'
+    : 'Could not launch pi: '+child.error.message)
   process.exitCode=child.status??1
 }else if(!cmd||cmd==='--help'||cmd==='help'){
   console.log(`SpillCue · reversible tool output previews

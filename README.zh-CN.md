@@ -10,7 +10,7 @@ SpillCue 把长日志与 Markdown 文档整理成摘录，标出省略的行号�
 
 | 使用方式 | 输入 | 回查 |
 |---|---|---|
-| 独立 CLI | 通过标准输入读取 UTF-8 日志和 Markdown | 在同一目录用相同会话标识调用 `spillcue recall` |
+| 独立 CLI | 通过标准输入读取 UTF-8 或带 BOM 的 UTF-16 日志和 Markdown | 在同一目录用相同会话标识调用 `spillcue recall` |
 | Node.js | 应用传入的工具结果 | SQLite 或宿主提供的存储，应用负责权限检查 |
 | Pi | 成功返回的完整 Bash 文本 | 当前会话分支的 `spillcue_recall` |
 | DSH | Bash 和 `web_fetch` | 通过 `evidence_recall` 读取 DSH spill |
@@ -64,9 +64,15 @@ spillcue preview --session docs --kind markdown --focus "Rate limits" < guide.md
 ```
 
 - 加 `--json` 后，成功生成预览的结果为 ready，包含 reference、ranges 和 text。保留全文的结果为 keep，附带判断原因。
-- shell 模式支持测试断言、Python 异常堆栈和 VALUE、LIMIT、NOTE 记录。请传入完整输出，过滤器只读取文本。
+- shell 模式支持测试断言（包括 Pester 结果）、Python 异常堆栈和 VALUE、LIMIT、NOTE 记录。匹配时忽略 ANSI 颜色码、CRLF 和行首 BOM。请传入完整输出，过滤器只读取文本。
 - markdown 模式保留导言和完整二级章节，需要至少两个 `##` 标题。焦点可以包含空格，须唯一匹配。围栏代码、结构不明或存储校验失败时保留全文。
-- 每次输入最多 4 MiB，有效 UTF-8。超限或编码无效时以非零状态退出。预览预算默认 4,000 字节，可设为 512–8,000。每次可回查 1–80 行。
+- 每次输入最多 4 MiB，须为有效 UTF-8；带 BOM 的 UTF-16 LE/BE（例如 Windows PowerShell 重定向）会先解码。超限或编码无效时以非零状态退出。预览预算默认 4,000 字节，可设为 512–8,000。每次可回查 1–80 行。
+
+## Windows
+
+支持 Pester 3–6 的结果行，包括开始标记、颜色码和收集到的 `[0]` 失败详情。匹配时忽略 CRLF 与行首 BOM，Windows 路径焦点可以使用正斜杠或反斜杠。带 UTF-16 LE/BE BOM 的输入（例如 Windows PowerShell 重定向）会先解码。
+
+PowerShell 不支持 `<` 重定向；这种写法请在 `cmd.exe` 中运行，或在 PowerShell 7 中用 `Get-Content -Raw` 管道输入 UTF-8 文件。`spillcue pi` 和 `spillcue run` 会通过 `cmd.exe` 启动 npm 的 `.cmd` 包装脚本，参数中的空格、引号和百分号会原样保留；换行会被拒绝，因为 `cmd.exe` 会把它当作命令分隔符。Windows 上不会检查 POSIX 目录权限位；请用 NTFS 权限限制存档目录。Pi 与 DSH 的宿主评测脚本仍使用 POSIX 包装，只在 Linux/WSL 中运行。
 
 ## 接入其他 Agent
 
@@ -183,7 +189,7 @@ spillcue recover --session-id "$SESSION_ID" "核对上一条日志省略的第 1
 
 独立 CLI 和 Pi 默认分别使用 `~/.spillcue/cli.sqlite` 与 `~/.spillcue/pi.sqlite`。可通过 `SPILLCUE_HOME` 指向当前用户的私有绝对路径。引用有效期 24 小时。CLI 的会话名用于区分同一用户的任务，不能用作多用户身份认证。请保护含有原始正文的数据库文件。
 
-在 Linux / WSL、Node 24.23.0 下，使用 Pi 1.10.0 和 DSH 0.3.0-rc.2 真实进程配合本机模型替身验证了剪枝与回查。详见[跨宿主验证说明](docs/portable.md)。
+在 Linux / WSL、Node 24.23.0 下，使用 Pi 1.10.0 和 DSH 0.3.0-rc.2 真实进程配合本机模型替身验证了剪枝与回查。核心与独立 CLI 测试也在原生 Windows、Node 24.22.3 下通过。详见[跨宿主验证说明](docs/portable.md)。
 
 ## 自己测一次
 

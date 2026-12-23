@@ -12,7 +12,14 @@ async function stdin(){
     if(n>maxBytes)throw Error('Input exceeds 4 MiB')
     chunks.push(chunk)
   }
-  return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Buffer.concat(chunks))
+  const bytes=Buffer.concat(chunks)
+  // Windows PowerShell redirects use UTF-16 with a BOM by default. Keep the
+  // BOM as text, like the UTF-8 path, and let matching ignore it.
+  if(bytes.length>=2&&bytes[0]===0xff&&bytes[1]===0xfe)
+    return new TextDecoder('utf-16le',{fatal:true,ignoreBOM:true}).decode(bytes)
+  if(bytes.length>=2&&bytes[0]===0xfe&&bytes[1]===0xff)
+    return new TextDecoder('utf-16be',{fatal:true,ignoreBOM:true}).decode(bytes)
+  return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
 }
 
 export async function run(cmd,args){

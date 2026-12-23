@@ -3,7 +3,7 @@
 TypeScript core for task-aware tool result previews. Node 24.9+.
 No host profile changes, no network service, no automatic publication.
 
-- `core/index.ts` plans scoped evidence groups and exact line extracts under a UTF-8 byte budget. `batch` reports infeasible caps.
+- `core/index.ts` plans scoped evidence groups and exact line extracts under a UTF-8 byte budget. Shell matching recognizes test assertions, Python tracebacks, VALUE/LIMIT/NOTE records and Pester 3–6 results; ANSI control sequences, CRLF and a leading BOM are ignored for matching while rendering keeps the raw text. `batch` reports infeasible caps.
 - `core/history.ts` keeps short per-agent focus histories. Provide trusted scope, explicit targets and revisions. Clear on task or grant invalidation.
 - `storage/archive.ts` uses a SQLite index, inline bodies or external spill files, and optional cache. Use a private database directory. Treat database contents, host roots and connection configuration as trusted.
 - `storage/connectors.ts` supports a supplied DSH file writer and Redis client. `docs/results.md` contains measurements and limitations.

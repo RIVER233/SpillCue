@@ -54,6 +54,25 @@ test('pipes protect original text when storage fails and reject invalid input',t
   assert.equal(run(['preview'],shell).status,1)
   assert.equal(run([...preview,'--budget','-1'],shell).status,1)
 })
+test('PowerShell UTF-16 and BOM inputs keep working lines and original range semantics',t=>{
+  const {run}=isolated(t)
+  const log='progress\n'.repeat(600)+'FAILED cart\n Expected: A\n Received: B'
+  const crlf=log.replaceAll('\n','\r\n')
+  const utf8=Buffer.from(crlf,'utf8')
+  const cases=[
+    Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from(crlf,'utf16le')]),
+    Buffer.concat([Buffer.from([0xfe,0xff]),Buffer.from(crlf,'utf16le').swap16()]),
+    Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),utf8])
+  ]
+  for(const bytes of cases){
+    const p=JSON.parse(run(preview,bytes).stdout)
+    assert.equal(p.action,'ready')
+    assert.ok(p.text.includes('FAILED cart')&&p.text.includes('Received: B'))
+    const lines=run(['recall','--session','demo',p.reference,'601','602']).stdout.split('\n')
+    assert.deepEqual(lines,['FAILED cart\r',' Expected: A\r'])
+  }
+  assert.equal(run(preview,Buffer.from([0xff,0xfe,0x41])).status,1)
+})
 test('Pi keeps errors, truncation, nested calls and results without enabled recovery intact',async t=>{
   const {cwd,store}=isolated(t)
   const previous=process.env.SPILLCUE_PI,home=process.env.SPILLCUE_HOME

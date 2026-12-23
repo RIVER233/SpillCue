@@ -12,7 +12,20 @@ export type Mode = 'group'|'no-focus'|'protect'|'window'|'edges'|'original'
 
 const encoder=new TextEncoder()
 export const size=(value:string)=>encoder.encode(value).length
-const clean=(s:string)=>s.endsWith('\r')?s.slice(0,-1):s
+// Matching only: ignore a UTF-8 BOM, ANSI control sequences and the CR in
+// CRLF. Rendering keeps the original bytes.
+const ansi=/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g
+const clean=(s:string)=>{
+  if(s.charCodeAt(0)===0xfeff)s=s.slice(1)
+  if(s.includes('\x1b'))s=s.replace(ansi,'')
+  return s.endsWith('\r')?s.slice(0,-1):s
+}
+// Pester 3-6 result line: `[-] Cart.Total.applies coupon 23ms (21ms|2ms)`.
+// ShowTags can insert `[Tags: ...]`, and start markers look like `[|] name...`.
+const pester=/^(\s*)\[([-+!?])\]\s+(\S.*?)\s+\d+(?:\.\d+)?\s*m?s(?:\s+\(.*\))?\s*$/
+const pesterProgress=/^\s*\[\|\]\s+\S/
+const pesterDetail=/^\s*\[\d+\]\s/
+const indent=(s:string)=>/^\s*/.exec(s)![0].length
 const statusLine=/^\[exit code: -?\d+\]$/
 const keyLine=/^(?:FAILED|FAIL|PASSED|PASS)\s+(\S+)/
 const failedAt=/^ERROR:\s+test failed in (.+:\d+)$/
@@ -27,13 +40,25 @@ export function parse(lines:string[]):Group[]|null {
   const result:Group[]=[]
   for(let i=0;i<lines.length;i++){
     const line=clean(lines[i])
+    const pest=pester.exec(line)
+    if(pest){
+      // Failure details are indented below the result line until the next result.
+      const head=i, depth=pest[1].length
+      while(i+1<lines.length){
+        const next=clean(lines[i+1])
+        if(!next.trim()||indent(next)<=depth||pester.test(next))break
+        i++
+      }
+      result.push({key:pest[3].replace(/\s*\[Tags:[^\]]*\]/g,''),head,end:i,family:'test'})
+      continue
+    }
     const test=keyLine.exec(line)??failedAt.exec(line), value=fact.exec(line)
     if(test || value){
       const head=i
       let expected=0, actual=0
-      if(inlineDiff.test(lines[i+1]??''))i++
-      while(i+1<lines.length && continuation.test(lines[i+1])){
-        const next=lines[++i].trimStart()
+      if(inlineDiff.test(clean(lines[i+1]??'')))i++
+      while(i+1<lines.length && continuation.test(clean(lines[i+1]))){
+        const next=clean(lines[++i]).trimStart()
         if(/^expected\s*:/i.test(next))expected++
         if(/^(received|actual)\s*:/i.test(next))actual++
       }
@@ -41,10 +66,10 @@ export function parse(lines:string[]):Group[]|null {
       result.push({key:(test??value)![1],head,end:i,family:test?'test':'fact'})
     }else if(trace.test(line)){
       const head=i
-      while(i+1<lines.length && /^\s+\S/.test(lines[i+1]))i++
+      while(i+1<lines.length && /^\s+\S/.test(clean(lines[i+1])))i++
       if(!terminal.test(clean(lines[i+1]??'')))return null
-      const key=lines[++i].split(':')[0]
-      while(i+1<lines.length && continuation.test(lines[i+1]))i++
+      const key=clean(lines[++i]).split(':')[0]
+      while(i+1<lines.length && continuation.test(clean(lines[i+1])))i++
       result.push({key,head,end:i,family:'trace'})
     }else if(inlineDiff.test(line) || continuation.test(line) || terminal.test(line) || statusLine.test(line) && i!==lines.length-1){
       return null
@@ -57,9 +82,11 @@ function rankFocus(f:Focus,groups:Group[]){
   const previous=f.prior && f.epoch && f.revision && f.prior.epoch===f.epoch && f.prior.revision===f.revision ? f.prior.key : undefined
   const requested=f.target||f.toolTarget||previous
   if(!requested)return []
-  const exact=groups.filter(g=>g.key===requested)
+  const slash=(s:string)=>s.replace(/\\/g,'/')
+  const exact=groups.filter(g=>slash(g.key)===slash(requested))
   if(exact.length)return exact
-  const matches=groups.filter(g=>g.key.endsWith('/'+requested))
+  const suffix='/'+slash(requested)
+  const matches=groups.filter(g=>slash(g.key).endsWith(suffix))
   return new Set(matches.map(g=>g.key)).size===1?matches:[]
 }
 
@@ -95,13 +122,26 @@ export function plan(input:Input,reference:string,mode:Mode='group'):Plan {
   if(!/^[a-zA-Z0-9_-]{1,128}$/.test(reference))return reject('invalid_reference')
   if(input.kind==='web'||input.kind==='markdown')return sectionPlan(input,reference)
   if(!input.complete || input.kind!=='shell'|| !['ok','nonzero'].includes(input.status)
-    || !text.isWellFormed() || /^[\s]*[{\[<]/.test(text) || text.includes('\0'))return reject('unsupported')
+    || !text.isWellFormed() || text.includes('\0'))return reject('unsupported')
   const lines=text.split('\n'), last=lines.length-1
+  const firstLine=clean(lines.find(l=>l.trim())??'')
+  if(/^\s*[{\[<]/.test(firstLine)&&!pester.test(firstLine)&&!pesterProgress.test(firstLine))
+    return reject('unsupported')
   const hasStatus=statusLine.test(clean(lines[last]))
   if(input.status==='nonzero' && (!hasStatus||clean(lines[last])==='[exit code: 0]'))return reject('missing_status')
   const groups=parse(lines)
   if(!groups?.length)return reject('unknown_shape')
-  if(lines.some(l=>!statusLine.test(clean(l)) && /^(?:Fetched https?:|\s*[\[{]|\s*<\w+\b)/.test(l)))return reject('mixed_content')
+  // Pester lists collected assertion failures as deeper-indented `[0]` lines.
+  const pesterDetails=new Set<number>()
+  for(const g of groups){
+    if(!pester.test(clean(lines[g.head])))continue
+    for(let n=g.head+1;n<=g.end;n++)if(pesterDetail.test(clean(lines[n])))pesterDetails.add(n)
+  }
+  if(lines.some((raw,i)=>{
+    const l=clean(raw)
+    if(statusLine.test(l)||pester.test(l)||pesterProgress.test(l)||pesterDetails.has(i))return false
+    return /^(?:Fetched https?:|\s*[\[{]|\s*<\w+\b)/.test(l)
+  }))return reject('mixed_content')
   const focusGroups=rankFocus(focus,groups)
   const chosen=new Set<number>()
   if(hasStatus)chosen.add(last)
@@ -213,7 +253,7 @@ function sectionPlan(input:Input,reference:string):Plan{
   const sections:{start:number,title:string}[]=[]
   const bodyStart=input.kind==='web'?4:0
   for(let i=bodyStart;i<lines.length;i++){
-    const heading=/^##\s+(.+)$/.exec(lines[i])
+    const heading=/^##\s+(.+)$/.exec(clean(lines[i]))
     if(heading)sections.push({start:i,title:heading[1].trim()})
     if(sections.length>512)return reject('web_density')
   }

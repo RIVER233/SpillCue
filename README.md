@@ -64,15 +64,15 @@ spillcue preview --session docs --kind markdown --focus "Rate limits" < guide.md
 ```
 
 - Use `--json` for a machine-readable result. A `ready` result includes `reference`, `ranges`, and `text`. A `keep` result returns the original text and a reason.
-- Shell mode recognizes test assertions (including Pester results), Python tracebacks, and VALUE, LIMIT, and NOTE records. ANSI colour codes, CRLF and a leading BOM are ignored when matching. Supply the complete command output. The filter never executes it.
+- Shell mode recognizes test assertions (including Pester results), Python tracebacks, and VALUE, LIMIT, and NOTE records. ANSI CSI/OSC control sequences (7-bit ESC or 8-bit C1), CRLF and a leading BOM are ignored when matching. Supply the complete command output. The filter never executes it.
 - Markdown mode keeps the introduction and complete level-two sections. Supply at least two `##` headings. An explicit focus must match one heading exactly. Unsupported structures, fenced code and failed storage checks keep the full input.
 - Each input may be up to 4 MiB. Supply valid UTF-8; UTF-16 LE/BE with a BOM (for example Windows PowerShell redirects) is decoded first. Preview budgets range from 512 to 8,000 bytes, default 4,000. Oversized or invalid input fails with a nonzero exit status. Each read returns at most 80 lines.
 
 ## Windows
 
-Pester 3 through 6 result lines are recognized, including start markers, colour codes and collected `[0]` failure details. Matching ignores CRLF and a leading BOM, and focus matching accepts either slash direction in Windows paths. Inputs with a UTF-16 LE/BE BOM, such as a Windows PowerShell redirect, are decoded first.
+Pester 3 through 6 result lines are recognized, including start markers, colour codes and collected `[0]` failure details. Matching ignores CRLF and a leading BOM. Focus matching accepts either slash direction and ignores case for Windows paths. Inputs with a UTF-16 LE/BE BOM, such as a Windows PowerShell redirect, are decoded first.
 
-PowerShell does not implement `<` redirection. Use `cmd.exe` for that form, or in PowerShell 7 pipe a UTF-8 file with `Get-Content -Raw`. `spillcue pi` and `spillcue run` start npm's `.cmd` shims through `cmd.exe`; arguments keep their spaces, quotes and literal percent signs, but line breaks are rejected because `cmd.exe` treats them as command separators. The POSIX private-directory check is skipped on Windows; restrict the archive directory with NTFS permissions. The Pi and DSH host evaluation scripts still use POSIX wrappers and are run under Linux/WSL.
+PowerShell does not implement `<` redirection. Use `cmd.exe` for that form, or in PowerShell 7 pipe a UTF-8 file with `Get-Content -Raw`. `spillcue pi` and `spillcue run` start npm's `.cmd` shims through `cmd.exe`; arguments keep their spaces, quotes and literal percent signs. NUL, line breaks and other control characters except tabs are rejected because `cmd.exe` treats some as syntax, and oversized command lines are rejected before `cmd.exe` can truncate them. The POSIX private-directory check is skipped on Windows; restrict the archive directory with NTFS permissions. The Pi and DSH host evaluation scripts still use POSIX wrappers and are run under Linux/WSL.
 
 ## Embed in another agent
 

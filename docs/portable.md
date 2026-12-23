@@ -39,7 +39,7 @@ These tests check transport, preservation and recovery with a fixed script. A mo
 
 ## Windows
 
-The core and standalone suite also runs on native Windows. Inputs with a UTF-16 LE/BE BOM are decoded, Pester results and ANSI colour codes are matched after removing control sequences, and `spillcue pi`, `spillcue run` and `spillcue recover` start npm `.cmd` shims through `cmd.exe`. Arguments passed to a host cannot contain line breaks.
+The core and standalone suite also runs on native Windows. Inputs with a UTF-16 LE/BE BOM are decoded, Pester results and ANSI CSI/OSC control sequences (7-bit ESC or 8-bit C1) are matched after removing control sequences, and Windows path focus accepts either slash direction without case sensitivity. `spillcue pi`, `spillcue run` and `spillcue recover` start npm `.cmd` shims through `cmd.exe`, including names containing dots. Arguments passed to a host cannot contain NUL, line breaks or other control characters except tabs; command lines beyond the `cmd.exe` limit are rejected. The launcher resolves the command, `PATH`, `PATHEXT` and `ComSpec` from the supplied environment when present.
 
 The real Pi and DSH suites above create POSIX shell wrappers and set POSIX `PATH` and `HOME`; run them under Linux/WSL. On Windows the POSIX private-directory mode check is skipped, so restrict the archive directory with NTFS permissions.
 
@@ -49,4 +49,4 @@ The real Pi and DSH suites above create POSIX shell wrappers and set POSIX `PATH
 - Pi stores the original text in SQLite and supplies the excerpt through the native tool-result hook. DSH keeps its own native spill and session events. Each host has a separate reference namespace.
 - Use the standalone pipeline within one local user account. The application controls the session label. Never expose this CLI as a multi-user retrieval service. For a service, use the [Node.js interface](core.md) with authenticated scope and a trusted storage boundary.
 - The archived [DSH-specific evaluation notes](integration.md) describe the initial DSH workflow and storage benchmarks. Current results can be reproduced using the commands above.
-- On Windows, host launch goes through `cmd.exe` only for `.cmd`/`.bat` shims; native executables are spawned directly. Arguments to host commands cannot contain CR or LF characters.
+- On Windows, host launch goes through `cmd.exe` only for `.cmd`/`.bat` shims; native executables are spawned directly. Arguments to host commands cannot contain NUL, CR, LF or other control characters except tab. This is an argument-preservation and command-injection boundary, not a general command sandbox: the launched host and anything it intentionally executes still run with the current user's privileges.

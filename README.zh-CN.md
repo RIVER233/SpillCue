@@ -64,15 +64,15 @@ spillcue preview --session docs --kind markdown --focus "Rate limits" < guide.md
 ```
 
 - 加 `--json` 后，成功生成预览的结果为 ready，包含 reference、ranges 和 text。保留全文的结果为 keep，附带判断原因。
-- shell 模式支持测试断言（包括 Pester 结果）、Python 异常堆栈和 VALUE、LIMIT、NOTE 记录。匹配时忽略 ANSI 颜色码、CRLF 和行首 BOM。请传入完整输出，过滤器只读取文本。
+- shell 模式支持测试断言（包括 Pester 结果）、Python 异常堆栈和 VALUE、LIMIT、NOTE 记录。匹配时忽略 ANSI CSI/OSC 控制序列（7 位 ESC 或 8 位 C1）、CRLF 和行首 BOM。请传入完整输出，过滤器只读取文本。
 - markdown 模式保留导言和完整二级章节，需要至少两个 `##` 标题。焦点可以包含空格，须唯一匹配。围栏代码、结构不明或存储校验失败时保留全文。
 - 每次输入最多 4 MiB，须为有效 UTF-8；带 BOM 的 UTF-16 LE/BE（例如 Windows PowerShell 重定向）会先解码。超限或编码无效时以非零状态退出。预览预算默认 4,000 字节，可设为 512–8,000。每次可回查 1–80 行。
 
 ## Windows
 
-支持 Pester 3–6 的结果行，包括开始标记、颜色码和收集到的 `[0]` 失败详情。匹配时忽略 CRLF 与行首 BOM，Windows 路径焦点可以使用正斜杠或反斜杠。带 UTF-16 LE/BE BOM 的输入（例如 Windows PowerShell 重定向）会先解码。
+支持 Pester 3–6 的结果行，包括开始标记、颜色码和收集到的 `[0]` 失败详情。匹配时忽略 CRLF 与行首 BOM。Windows 路径焦点可以使用正斜杠或反斜杠，且不区分大小写。带 UTF-16 LE/BE BOM 的输入（例如 Windows PowerShell 重定向）会先解码。
 
-PowerShell 不支持 `<` 重定向；这种写法请在 `cmd.exe` 中运行，或在 PowerShell 7 中用 `Get-Content -Raw` 管道输入 UTF-8 文件。`spillcue pi` 和 `spillcue run` 会通过 `cmd.exe` 启动 npm 的 `.cmd` 包装脚本，参数中的空格、引号和百分号会原样保留；换行会被拒绝，因为 `cmd.exe` 会把它当作命令分隔符。Windows 上不会检查 POSIX 目录权限位；请用 NTFS 权限限制存档目录。Pi 与 DSH 的宿主评测脚本仍使用 POSIX 包装，只在 Linux/WSL 中运行。
+PowerShell 不支持 `<` 重定向；这种写法请在 `cmd.exe` 中运行，或在 PowerShell 7 中用 `Get-Content -Raw` 管道输入 UTF-8 文件。`spillcue pi` 和 `spillcue run` 会通过 `cmd.exe` 启动 npm 的 `.cmd` 包装脚本，参数中的空格、引号和百分号会原样保留。NUL、换行和其他控制字符（制表符除外）会被拒绝，因为 `cmd.exe` 会把其中一些当作语法；超长命令行也会在交给 `cmd.exe` 前被拒绝，避免截断改变参数。Windows 上不会检查 POSIX 目录权限位；请用 NTFS 权限限制存档目录。Pi 与 DSH 的宿主评测脚本仍使用 POSIX 包装，只在 Linux/WSL 中运行。
 
 ## 接入其他 Agent
 

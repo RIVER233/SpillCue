@@ -69,10 +69,26 @@ test('Pester tags and Windows file paths focus correctly',()=>{
     '[+] C:\\repo\\Tests.ps1 1.05s (950ms|100ms)',
     'Tests completed in 1.05s',
     ...filler]
-  for(const target of ['Tests.ps1','C:/repo/Tests.ps1']){
+  for(const target of ['Tests.ps1','C:/repo/Tests.ps1','c:/repo/Tests.ps1',
+    'C:/REPO/tests.ps1','repo\\Tests.ps1','REPO/Tests.ps1']){
     const file=plan(shell(crlf(fileLines),{budget:200,focus:{intent:'diagnose',epoch,revision,target}}),reference)
     assert.equal(file.action,'candidate')
     assert.ok(file.text.includes('[+] C:\\repo\\Tests.ps1 1.05s (950ms|100ms)'))
+  }
+})
+
+test('8-bit C1 CSI and OSC sequences are ignored for matching and kept in output',()=>{
+  const line='[-] rejects expired coupon 27ms (22ms|5ms)'
+  const heads=[
+    '\x9b31m'+line+'\x9b0m',
+    '\x9d8;;https://example.test\x9c'+line+'\x9d8;;\x9c',
+    '\x1b]8;;https://example.test\x9c'+line+'\x1b]8;;\x9c'
+  ]
+  for(const head of heads){
+    const p=plan(shell(crlf([...filler,head,'   Expected: 120','   But was:  100','Tests completed in 79ms',...filler]),
+      {budget:400,focus:{intent:'diagnose',epoch,revision,target:'rejects expired coupon'}}),reference)
+    assert.equal(p.action,'candidate')
+    assert.ok(p.text.includes(head))
   }
 })
 

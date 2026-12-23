@@ -12,12 +12,13 @@ export type Mode = 'group'|'no-focus'|'protect'|'window'|'edges'|'original'
 
 const encoder=new TextEncoder()
 export const size=(value:string)=>encoder.encode(value).length
-// Matching only: ignore a UTF-8 BOM, ANSI control sequences and the CR in
-// CRLF. Rendering keeps the original bytes.
-const ansi=/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g
+// Matching only: ignore a leading UTF-8 BOM, 7-bit ESC or 8-bit C1 CSI/OSC
+// sequences, and the CR in CRLF. Rendering keeps the original characters.
+const ansi=/(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)/g
+const controls=/[\x1b\x9b\x9d]/
 const clean=(s:string)=>{
   if(s.charCodeAt(0)===0xfeff)s=s.slice(1)
-  if(s.includes('\x1b'))s=s.replace(ansi,'')
+  if(controls.test(s))s=s.replace(ansi,'')
   return s.endsWith('\r')?s.slice(0,-1):s
 }
 // Pester 3-6 result line: `[-] Cart.Total.applies coupon 23ms (21ms|2ms)`.
@@ -83,10 +84,20 @@ function rankFocus(f:Focus,groups:Group[]){
   const requested=f.target||f.toolTarget||previous
   if(!requested)return []
   const slash=(s:string)=>s.replace(/\\/g,'/')
-  const exact=groups.filter(g=>slash(g.key)===slash(requested))
+  // Windows paths are case-insensitive. Only fold spellings that use a drive,
+  // a backslash or a UNC prefix so POSIX path matching stays case-sensitive.
+  const windowsPath=(s:string)=>/^[a-zA-Z]:[\\/]/.test(s)||s.includes('\\')||s.startsWith('//')
+  const normalized=(s:string,fold:boolean)=>{
+    const forward=slash(s)
+    return fold?forward.toLowerCase():forward
+  }
+  const foldWith=(key:string)=>windowsPath(key)||windowsPath(requested)
+  const exact=groups.filter(g=>normalized(g.key,foldWith(g.key))===normalized(requested,foldWith(g.key)))
   if(exact.length)return exact
-  const suffix='/'+slash(requested)
-  const matches=groups.filter(g=>slash(g.key).endsWith(suffix))
+  const matches=groups.filter(g=>{
+    const fold=foldWith(g.key)
+    return normalized(g.key,fold).endsWith('/'+normalized(requested,fold))
+  })
   return new Set(matches.map(g=>g.key)).size===1?matches:[]
 }
 

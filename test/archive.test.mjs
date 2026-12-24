@@ -4,7 +4,6 @@ import {mkdtemp,rm} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {pathToFileURL} from 'node:url'
 import {Archive,preview} from '../storage/archive.ts'
 import {seeds} from '../eval/fixtures.mjs'
 
@@ -119,7 +118,7 @@ test('multi-process WAL writers survive abrupt kill and verify intact',async t=>
   const dir=await mkdtemp(join(tmpdir(),'ep-mp-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const file=join(dir,'mp.sqlite')
-  const mod=pathToFileURL(new URL('../dist/storage/archive.js',import.meta.url).pathname).href
+  const mod=new URL('../dist/storage/archive.js',import.meta.url).href
   const worker=(id,count,holdOpen)=>`
     import {Archive,preview} from ${JSON.stringify(mod)};
     const db=new Archive(${JSON.stringify(file)});

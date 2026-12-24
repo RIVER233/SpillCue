@@ -9,7 +9,11 @@ if(cmd==='preview'||cmd==='recall'){
 }else if(cmd==='pi'){
   const entry=fileURLToPath(new URL('./pi/index.js',import.meta.url))
   const mode=['--observe','--on','--recover'].includes(args[0])?args.shift().slice(2):'observe'
-  const child=spawnHost('pi',['-e',entry,...args],{stdio:'inherit',env:{...process.env,SPILLCUE_PI:mode}})
+  let rate=process.env.SPILLCUE_RATE
+  const idx=args.indexOf('--rate')
+  if(idx>=0){rate=args[idx+1];args.splice(idx,2);if(!rate)throw Error('Supply a tariff name after --rate')}
+  const env={...process.env,SPILLCUE_PI:mode,...(rate?{SPILLCUE_RATE:rate}:{})}
+  const child=spawnHost('pi',['-e',entry,...args],{stdio:'inherit',env})
   if(child.error)console.error(child.error.code==='ENOENT'
     ? 'Could not launch pi. Check that the Pi coding agent is on PATH.'
     : 'Could not launch pi: '+child.error.message)

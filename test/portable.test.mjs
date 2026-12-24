@@ -104,3 +104,36 @@ test('Pi keeps errors, truncation, nested calls and results without enabled reco
   await assert.rejects(read)
   handlers.session_shutdown({},ctx)
 })
+test('Pi observe mode reports approx token and optional single-pass cost estimate',async t=>{
+  const {cwd,store}=isolated(t)
+  const prevMode=process.env.SPILLCUE_PI,prevHome=process.env.SPILLCUE_HOME,prevRate=process.env.SPILLCUE_RATE
+  const origWrite=process.stderr.write.bind(process.stderr)
+  let captured=''
+  process.stderr.write=chunk=>{captured+=String(chunk);return true}
+  t.after(()=>{
+    process.stderr.write=origWrite
+    for(const [k,v] of [['SPILLCUE_PI',prevMode],['SPILLCUE_HOME',prevHome],['SPILLCUE_RATE',prevRate]])
+      if(v===undefined)delete process.env[k];else process.env[k]=v
+  })
+  process.env.SPILLCUE_PI='observe'
+  process.env.SPILLCUE_HOME=store
+  process.env.SPILLCUE_RATE='deepseek-flash:peak'
+  const handlers={}
+  extension({registerCommand(){},registerTool(){throw Error('observe must not register recall tool')},
+    getActiveTools:()=>['bash'],on:(k,v)=>handlers[k]=v})
+  const ctx={cwd,mode:'print',sessionManager:{getSessionId:()=>'obs',getHeader:()=>({id:'obs',timestamp:'t',cwd}),
+    getBranch:()=>[],getSessionFile:()=>'session'}}
+  assert.equal(await handlers.tool_result({toolName:'bash',toolCallId:'c1',content:[{type:'text',text:shell}]},ctx),undefined)
+  handlers.session_shutdown({},ctx)
+  const payload=JSON.parse(captured.trim().replace(/^SpillCue /,''))
+  assert.equal(payload.candidates,1)
+  assert.ok(payload.approxTokensSaved>0)
+  assert.equal(payload.rate,'deepseek-flash:peak')
+  assert.equal(payload.currency,'CNY')
+  assert.ok(payload.approxInputSaving>0)
+  assert.equal(payload.singlePassOnly,true)
+  assert.equal(payload.excludesRecallAndCache,true)
+  assert.equal(existsSync(store),false)
+  process.env.SPILLCUE_RATE='no-such-rate'
+  assert.throws(()=>extension({registerCommand(){},registerTool(){},getActiveTools:()=>['bash'],on(){}}),/Unknown SPILLCUE_RATE/)
+})

@@ -1,6 +1,7 @@
 import {plan,size} from '../dist/core/index.js'
 import {preview} from '../dist/storage/archive.js'
 import {openLocal,checkRange,maxBytes,ttlMs} from '../local/store.mjs'
+import {rates} from '../pricing/index.mjs'
 
 const tool='spillcue_recall'
 const hint='[Use spillcue_recall with ref, first and last to retrieve omitted lines.]\n'
@@ -24,9 +25,21 @@ function onBranch(ctx,ref){
   })
 }
 
+export function observeSummary(stats,rateName){
+  const approxTokensSaved=Math.round(stats.projectedBytes/4)
+  const base={...stats,approxTokensSaved,singlePassOnly:true,excludesRecallAndCache:true}
+  if(!rateName)return base
+  const rate=rates[rateName]
+  if(!rate)throw Error('Unknown SPILLCUE_RATE: '+rateName)
+  const approxInputSaving=Number(((approxTokensSaved*rate.input)/1e6).toFixed(6))
+  return {...base,rate:rateName,currency:rate.currency,approxInputSaving}
+}
+
 export default function spillcue(pi){
   const mode=process.env.SPILLCUE_PI??'observe'
   if(!['observe','on','recover'].includes(mode))throw Error('Expected SPILLCUE_PI=observe, on or recover')
+  const rateName=process.env.SPILLCUE_RATE
+  if(rateName&&!rates[rateName])throw Error('Unknown SPILLCUE_RATE: '+rateName)
   let db,focus
   const archive=()=>db??=openLocal('pi')
   const stats={candidates:0,projectedBytes:0,replaced:0}
@@ -34,11 +47,13 @@ export default function spillcue(pi){
     db?.close()
     db=undefined
     focus=undefined
-    if(mode==='observe'&&ctx.mode==='print')process.stderr.write('SpillCue '+JSON.stringify(stats)+'\n')
+    if(mode==='observe'&&ctx.mode==='print')
+      process.stderr.write('SpillCue '+JSON.stringify(observeSummary(stats,rateName))+'\n')
     stats.candidates=stats.projectedBytes=stats.replaced=0
   })
   pi.registerCommand('spillcue',{description:'Show SpillCue mode and counts for this session',
-    handler:async(_args,ctx)=>ctx.ui.notify('SpillCue '+mode+' '+JSON.stringify(stats),'info')})
+    handler:async(_args,ctx)=>ctx.ui.notify('SpillCue '+mode+' '+JSON.stringify(
+      mode==='observe'?observeSummary(stats,rateName):stats),'info')})
   if(mode!=='observe')pi.registerTool({
     name:tool,label:'Read original lines',
     description:'Read omitted Bash lines in the current session. Use a preview ref and inclusive 1-based first and last, up to 80 lines.',

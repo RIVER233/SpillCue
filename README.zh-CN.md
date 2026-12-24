@@ -19,10 +19,10 @@ SpillCue 把长日志与 Markdown 文档整理成摘录，标出省略的行号�
 
 ## 安装
 
-独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.1/spillcue-0.6.1.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
+独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.2/spillcue-0.6.2.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
 
 ```bash
-npm install --global ./spillcue-0.6.1.tgz
+npm install --global ./spillcue-0.6.2.tgz
 spillcue --help
 ```
 

@@ -19,10 +19,10 @@ Start with zero risk: try the [offline CLI](#try-it-offline) on synthetic logs, 
 
 ## Install
 
-Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.1/spillcue-0.6.1.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
+Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.2/spillcue-0.6.2.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
 
 ```bash
-npm install --global ./spillcue-0.6.1.tgz
+npm install --global ./spillcue-0.6.2.tgz
 spillcue --help
 ```
 

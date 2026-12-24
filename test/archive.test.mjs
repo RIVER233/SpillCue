@@ -1,8 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtemp,rm} from 'node:fs/promises'
+import {spawn} from 'node:child_process'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
+import {pathToFileURL} from 'node:url'
 import {Archive,preview} from '../storage/archive.ts'
 import {seeds} from '../eval/fixtures.mjs'
 
@@ -112,4 +114,54 @@ test('concurrent WAL writers stay recoverable and closed archive fails open',asy
   assert.equal(failed.action,'keep')
   assert.equal(failed.reason,'verification_failed')
   assert.equal(failed.text,sample.text)
+})
+test('multi-process WAL writers survive abrupt kill and verify intact',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'ep-mp-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const file=join(dir,'mp.sqlite')
+  const mod=pathToFileURL(new URL('../dist/storage/archive.js',import.meta.url).pathname).href
+  const worker=(id,count,holdOpen)=>`
+    import {Archive,preview} from ${JSON.stringify(mod)};
+    const db=new Archive(${JSON.stringify(file)});
+    const scope=${JSON.stringify(scope)};
+    const text=${JSON.stringify(sample.text)};
+    for(let i=0;i<${count};i++){
+      const r=await preview(db,scope,{...${JSON.stringify(sample)},id:'p${id}-'+i,text},{live:true,canRecall:()=>true});
+      if(r.action==='ready')console.log(r.reference);
+    }
+    if(${holdOpen}){console.log('READY_KILL');await new Promise(()=>{})}
+    db.close();`
+  const runChild=(code,killOnReady=false)=>new Promise((resolve,reject)=>{
+    const refs=[], child=spawn(process.execPath,['--input-type=module','-e',code],{stdio:['ignore','pipe','pipe']})
+    let buf='', err='', killed=false
+    child.stdout.on('data',d=>{
+      buf+=d.toString()
+      const lines=buf.split('\n'); buf=lines.pop()??''
+      for(const line of lines){
+        const s=line.trim()
+        if(s==='READY_KILL'&&killOnReady&&!killed){killed=true;child.kill(process.platform==='win32'?undefined:'SIGKILL')}
+        else if(/^[a-f0-9-]{36}$/.test(s))refs.push(s)
+      }
+    })
+    child.stderr.on('data',d=>err+=d.toString())
+    child.on('error',reject)
+    child.on('close',code=>resolve({code,refs,err,killed}))
+  })
+  const [w1,w2,victim]=await Promise.all([
+    runChild(worker('a',6,false)),
+    runChild(worker('b',6,false)),
+    runChild(worker('k',4,true),true)
+  ])
+  assert.equal(w1.code,0,w1.err)
+  assert.equal(w2.code,0,w2.err)
+  assert.equal(victim.killed,true)
+  const check=new Archive(file)
+  try{
+    const all=[...w1.refs,...w2.refs,...victim.refs]
+    assert.ok(all.length>=16,'expected all committed references from workers and pre-kill writes')
+    for(const ref of all)assert.equal(await check.read(scope,ref),sample.text)
+    const after=await preview(check,scope,{...sample,id:'post-kill'},live)
+    assert.equal(after.action,'ready')
+    assert.equal(await check.read(scope,after.reference),sample.text)
+  }finally{check.close()}
 })

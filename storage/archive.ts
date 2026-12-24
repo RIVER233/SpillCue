@@ -32,7 +32,9 @@ export class Archive {
     this.opt=opt
     this.now=opt.clock??Date.now
     this.db=new DatabaseSync(path)
-    this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=500;')
+    // Set busy_timeout first so concurrent cold opens wait instead of failing
+    // immediately while another process initializes WAL mode.
+    this.db.exec('PRAGMA busy_timeout=500; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')
     this.db.exec('CREATE TABLE IF NOT EXISTS entries ('+
       'id TEXT PRIMARY KEY, scope TEXT NOT NULL, expires INTEGER NOT NULL, hash TEXT NOT NULL, '+
       'body TEXT, locator TEXT, CHECK ((locator IS NULL) != (body IS NULL)));'+

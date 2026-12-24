@@ -15,7 +15,7 @@ Use it from a shell or Node.js, or load it into Pi or DeepSeek Harness (DSH). Th
 | [Pi](#pi-coding-agent) | Successful, complete Bash text results | `spillcue_recall` on the current session branch |
 | [DSH](#deepseek-harness) | Bash and `web_fetch` | `evidence_recall` backed by DSH spill and a SQLite index |
 
-Start with zero risk: try the [offline CLI](#try-it-offline) on synthetic logs or launch `spillcue pi --observe`, which logs eligibility without altering model input. Byte reduction does not guarantee lower API bills; evaluate on your own model and tasks before enabling previews.
+Start with zero risk: try the [offline CLI](#try-it-offline) on synthetic logs, or run `observe` mode (`spillcue pi --observe` / `spillcue use observe`) for local read-only stats—it counts eligible calls and potential bytes locally without altering model input or uploading data, so you can check the numbers before enabling previews. Byte reduction does not guarantee lower API bills; evaluate on your own model and tasks first.
 
 ## Install
 

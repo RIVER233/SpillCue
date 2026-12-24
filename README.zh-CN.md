@@ -15,7 +15,7 @@ SpillCue 把长日志与 Markdown 文档整理成摘录，标出省略的行号�
 | Pi | 成功返回的完整 Bash 文本 | 当前会话分支的 `spillcue_recall` |
 | DSH | Bash 和 `web_fetch` | 通过 `evidence_recall` 读取 DSH spill |
 
-零风险上手：先用[独立 CLI](#先试试本地命令) 试跑合成日志，或以 `spillcue pi --observe` 启动观察模式（只统计不修改模型输入）。字节减少不等于账单减少，开启预览前请用真实模型与任务做 A/B 验证。
+零风险上手：先用[独立 CLI](#先试试本地命令) 试跑合成日志，或开启本地只读统计（`observe` 模式：`spillcue pi --observe` 或 `spillcue use observe`）——仅在本地统计候选次数与潜在字节数，不改写模型输入，也不上传任何数据，看完数据再决定是否开启预览。字节减少不等于账单减少，启用前请用真实模型与任务验证。
 
 ## 安装
 

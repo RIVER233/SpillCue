@@ -2,11 +2,21 @@
 
 [English](README.md) · [版本下载](https://github.com/RIVER233/SpillCue/releases) · [MIT](LICENSE)
 
-**保留失败原因，略过重复进度，需要细节时按行找回原文。**
+**261 行测试日志里，购物车用例为什么失败？** SpillCue 保留用例、预期值、实测值和触发条件。需要第 156 行时，可以从这次运行的存档中取回，即使原日志已被覆盖。
 
-SpillCue 把长日志与 Markdown 文档整理成摘录，标出省略的行号，保留相关的证据组。即使文件已经被覆盖，也能按引用取回当时的输出。
+```text
+[extract 261 lines | recall <ref>]
+[omit 1-249]
+FAILED tests/cart.py::test_total
+ Expected: 120 CNY
+ Received: 100 CNY
+ Condition: coupon applied
+[omit 254-261]
+```
 
-独立命令行只需要 Node.js。也可以将核心嵌入自己的 Agent，或直接在 Pi、DeepSeek Harness 中使用。
+[试跑这个例子](#先试试本地命令) · [Pi 扩展](#pi-编程助手) · [DeepSeek Harness 插件](#deepseek-harness) · [反馈问题](https://github.com/RIVER233/SpillCue/issues)
+
+另一组 [Pi 合成测试](docs/portable.md)中，6,670 字节的输出生成了 211 字节摘录。重启后，同一会话仍能取回第 301 行。实际费用还取决于回查次数、模型和缓存。
 
 | 使用方式 | 输入 | 回查 |
 |---|---|---|
@@ -15,15 +25,15 @@ SpillCue 把长日志与 Markdown 文档整理成摘录，标出省略的行号�
 | Pi | 成功返回的完整 Bash 文本 | 当前会话分支的 `spillcue_recall` |
 | DSH | Bash 和 `web_fetch` | 通过 `evidence_recall` 读取 DSH spill |
 
-零风险上手：先用[独立 CLI](#先试试本地命令) 试跑合成日志，或开启本地只读统计（`observe` 模式：`spillcue pi --observe` 或 `spillcue use observe`）——仅在本地统计候选次数与潜在字节数，不改写模型输入，也不上传任何数据，看完数据再决定是否开启预览。字节减少不等于账单减少，启用前请用真实模型与任务验证。
+先用合成日志离线试跑，无需模型或密钥。接入 Pi 或 DSH 时先用 `observe` 检查本机统计，保留完整的模型输入。
 
 ## 安装
 
-独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.2/spillcue-0.6.2.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
+独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
 
 ```bash
-npm install --global ./spillcue-0.6.2.tgz
-spillcue --help
+npm install --global ./spillcue-0.6.3.tgz
+spillcue qa fixture | spillcue preview --session demo
 ```
 
 也可以在源码目录试用。以下函数只在当前 Bash 终端生效。
@@ -44,18 +54,6 @@ excerpt=$(spillcue qa fixture | spillcue preview --session demo)
 printf '%s\n' "$excerpt"
 ref=$(printf '%s\n' "$excerpt" | sed -n '1s/.*recall \([0-9a-f-]*\)\].*/\1/p')
 spillcue recall --session demo "$ref" 156 156
-```
-
-预览中的引用已缩写。
-
-```text
-[extract 261 lines | recall <ref>]
-[omit 1-249]
-FAILED tests/cart.py::test_total
- Expected: 120 CNY
- Received: 100 CNY
- Condition: coupon applied
-[omit 254-261]
 ```
 
 回查应输出 `OMITTED_EVIDENCE_7294`。也可以直接复制摘录首行的完整引用。行号从 1 起算，包含首尾两行。
@@ -112,6 +110,15 @@ try {
 
 ## Pi 编程助手
 
+**安装为 Pi 扩展**。在独立目录中使用下载的安装包。默认观察，进入 Pi 后用 `/spillcue` 查看本次统计。
+
+```bash
+npm install --no-save ./spillcue-0.6.3.tgz
+pi install "$PWD/node_modules/spillcue"
+```
+
+保留该目录。卸载时用 `pi remove "$PWD/node_modules/spillcue"`。下方单次启动方式适合未持久安装扩展的用户，避免在同一会话加载两次。
+
 系统能直接运行 `pi` 时，任选一条命令启动。Pi 和 DSH 的命令会使用现有的模型配置和工具权限，可能产生费用。
 
 ```bash
@@ -125,6 +132,15 @@ spillcue pi --recover --session SESSION_ID
 `--on` 筛选超过 4,000 字节的完整 Bash 文本。工具报错、截断、嵌套调用和混合内容保留原输出。显式指定 `--tools` 时需要包含 `bash` 和 `spillcue_recall`。回查检查工作目录、会话身份、启用的工具名称和当前分支上是否有对应摘录。`--recover` 只查已有引用。
 
 ## DeepSeek Harness
+
+**安装到 headless 配置**。需要本机已有 DSH 和 pnpm。在安装包所在目录运行。
+
+```bash
+dsh plugin --profile headless add "$PWD/spillcue-0.6.3.tgz"
+dsh --profile headless --dump-config | grep spillcue
+```
+
+这个插件默认只观察 Bash，保留全部输出，数字统计保存在 DSH 主目录的 `spillcue/counts.jsonl`。要试用下方按次启动的摘录和回查，请先执行 `dsh plugin --profile headless remove spillcue`，避免同一配置重复加载。
 
 需要本机能直接运行 `dsh`。以下工具预设和自动策略专用于 DSH。
 

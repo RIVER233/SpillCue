@@ -2,11 +2,21 @@
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/RIVER233/SpillCue/releases) · [MIT](LICENSE)
 
-**Keep the failure, skip the progress log, and read the original lines when you need them.**
+**Why did the cart test fail?** SpillCue picks the assertion and its conditions out of 261 lines of output. If you later need line 156, you can retrieve it from that run, even after the log has been overwritten.
 
-SpillCue turns long tool results into excerpts with explicit gaps. Related evidence stays together. Each excerpt carries a reference to the output captured at the time of the call. You can check a missing line even if the underlying file has changed.
+```text
+[extract 261 lines | recall <ref>]
+[omit 1-249]
+FAILED tests/cart.py::test_total
+ Expected: 120 CNY
+ Received: 100 CNY
+ Condition: coupon applied
+[omit 254-261]
+```
 
-Use it from a shell or Node.js, or load it into Pi or DeepSeek Harness (DSH). The standalone CLI works offline with no model, API key, or agent installation.
+[Try this example offline](#try-it-offline) · [Pi extension](#pi-coding-agent) · [DeepSeek Harness plugin](#deepseek-harness) · [Feedback](https://github.com/RIVER233/SpillCue/issues)
+
+In a separate [synthetic Pi test](docs/portable.md), 6,670 bytes of output became a 211-byte preview. The same session recovered line 301 after a restart. Actual costs depend on the model, caching and extra reads.
 
 | Entry point | Inputs | Recovery |
 |---|---|---|
@@ -15,15 +25,15 @@ Use it from a shell or Node.js, or load it into Pi or DeepSeek Harness (DSH). Th
 | [Pi](#pi-coding-agent) | Successful, complete Bash text results | `spillcue_recall` on the current session branch |
 | [DSH](#deepseek-harness) | Bash and `web_fetch` | `evidence_recall` backed by DSH spill and a SQLite index |
 
-Start with zero risk: try the [offline CLI](#try-it-offline) on synthetic logs, or run `observe` mode (`spillcue pi --observe` / `spillcue use observe`) for local read-only stats—it counts eligible calls and potential bytes locally without altering model input or uploading data, so you can check the numbers before enabling previews. Byte reduction does not guarantee lower API bills; evaluate on your own model and tasks first.
+Start offline with a synthetic log. No model or API key is required. In Pi or DSH, start with `observe` to measure eligible output locally while keeping model input intact.
 
 ## Install
 
-Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.2/spillcue-0.6.2.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
+Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
 
 ```bash
-npm install --global ./spillcue-0.6.2.tgz
-spillcue --help
+npm install --global ./spillcue-0.6.3.tgz
+spillcue qa fixture | spillcue preview --session demo
 ```
 
 Or try the source checkout for the current Bash session.
@@ -44,18 +54,6 @@ excerpt=$(spillcue qa fixture | spillcue preview --session demo)
 printf '%s\n' "$excerpt"
 ref=$(printf '%s\n' "$excerpt" | sed -n '1s/.*recall \([0-9a-f-]*\)\].*/\1/p')
 spillcue recall --session demo "$ref" 156 156
-```
-
-The preview looks like this, with the reference shortened.
-
-```text
-[extract 261 lines | recall <ref>]
-[omit 1-249]
-FAILED tests/cart.py::test_total
- Expected: 120 CNY
- Received: 100 CNY
- Condition: coupon applied
-[omit 254-261]
 ```
 
 The recovered line is `OMITTED_EVIDENCE_7294`. You can also copy the reference from the header directly. Line numbers are 1-based and inclusive.
@@ -112,6 +110,15 @@ For production, derive the scope from trusted host state, check permissions agai
 
 ## Pi coding agent
 
+**Install as a Pi extension.** From a dedicated directory with the downloaded archive, run the commands below. The default mode is observation. Use `/spillcue` in Pi to see session counts.
+
+```bash
+npm install --no-save ./spillcue-0.6.3.tgz
+pi install "$PWD/node_modules/spillcue"
+```
+
+Keep that directory in place. To uninstall, run `pi remove "$PWD/node_modules/spillcue"`. The one-off launcher below is an alternative for sessions without a persistent install. Use one loading method per session.
+
 With `pi` on PATH, start a session using one of these commands. Host commands use your configured model and permissions and may incur charges.
 
 ```bash
@@ -125,6 +132,15 @@ The wrapper loads a [Pi extension](https://docs.pi.dev/latest/extensions) for th
 With `--on`, successful top-level Bash results over 4,000 bytes are eligible. The extension keeps errors, truncated results, nested tool calls, and mixed content intact. If you specify `--tools`, include both `bash` and `spillcue_recall`. Recovery requires the same working directory, session, active tool names and an excerpt on the current branch. Use `--recover` to read existing references without creating new ones.
 
 ## DeepSeek Harness
+
+**Install in the headless profile.** With DSH and pnpm on your PATH, run this from the directory containing the release archive.
+
+```bash
+dsh plugin --profile headless add "$PWD/spillcue-0.6.3.tgz"
+dsh --profile headless --dump-config | grep spillcue
+```
+
+The bundle observes Bash by default, preserves complete results and writes numeric counts to `spillcue/counts.jsonl` under your DSH home. Run `dsh plugin --profile headless remove spillcue` before using the per-run preview and recall workflow below to avoid loading the plugin twice.
 
 Use a trusted project with `dsh` on PATH. Only these DSH settings persist across invocations.
 

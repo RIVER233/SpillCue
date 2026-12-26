@@ -1,7 +1,16 @@
 {
   "name": "spillcue",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RIVER233/SpillCue.git"
+  },
+  "homepage": "https://github.com/RIVER233/SpillCue#readme",
+  "bugs": { "url": "https://github.com/RIVER233/SpillCue/issues" },
+  "main": "./dist/core/index.js",
+  "pi": { "extensions": ["./pi/index.js"] },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "engines": {
     "node": ">=24.9.0"
   },
@@ -33,6 +42,7 @@
     "tsconfig.json",
     "docs",
     "dist",
+    "cordis.patch.yml",
     "dsh",
     "pricing",
     "LICENSE",
@@ -63,6 +73,9 @@
     "tool-results",
     "spill",
     "pi-coding-agent",
+    "pi-package",
+    "context-engineering",
+    "log-analysis",
     "cli"
   ]
 }

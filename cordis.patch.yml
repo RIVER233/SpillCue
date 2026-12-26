@@ -1,0 +1,6 @@
+- insert:
+    - id: spillcue
+      name: spillcue/dsh
+      config:
+        mode: observe
+        audit: true

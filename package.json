@@ -1,6 +1,6 @@
 {
   "name": "spillcue",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "type": "module",
   "repository": {
     "type": "git",
@@ -49,6 +49,7 @@
     "SECURITY.md",
     "cli.mjs",
     "pi",
+    "plugins/spillcue-preview",
     "local",
     "README.zh-CN.md"
   ],

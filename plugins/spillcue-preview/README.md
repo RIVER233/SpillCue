@@ -1,8 +1,8 @@
-# SpillCue review adapter
+# SpillCue preview adapters
 
-For an isolated, single-user test with synthetic logs. Requires Node 24.9+ and the official CLI installed with `npm install --global spillcue@0.6.3`. The adapter is inert by default. No credential or external AI service is required to run the replay tests.
+For an isolated, single-user test with synthetic logs. Requires Node 24.9+ and the official CLI installed with `npm install --global spillcue@0.6.4`. The adapter is inert by default. No credential or external AI service is required to run the replay tests.
 
-Set these variables in the test host environment before starting it.
+The npm package includes both adapters under `spillcue/plugins/spillcue-preview` inside the directory printed by `npm root -g`. Installing SpillCue does not register hooks. Set these variables in the test host environment before starting it.
 
 - `SPILLCUE_NODE` must point to an absolute trusted Node executable, e.g. the result of `node -p "process.execPath"`.
 - `SPILLCUE_CLI` must point to the trusted absolute path of `spillcue/cli.mjs` under the directory reported by `npm root -g`. The same version of spillcue must be on PATH for recalls.

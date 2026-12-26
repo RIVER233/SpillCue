@@ -24,6 +24,7 @@ FAILED tests/cart.py::test_total
 | Node.js | 应用传入的工具结果 | SQLite 或宿主提供的存储，应用负责权限检查 |
 | Pi | 成功返回的完整 Bash 文本 | 当前会话分支的 `spillcue_recall` |
 | DSH | Bash 和 `web_fetch` | 通过 `evidence_recall` 读取 DSH spill |
+| [Claude Code / OpenCode](https://github.com/RIVER233/SpillCue/tree/v0.6.4/plugins/spillcue-preview) | Bash 摘录适配器，试用版默认关闭 | 仅在可信的本地单用户环境使用 CLI 回查 |
 
 先用合成日志离线试跑，无需模型或密钥。接入 Pi 或 DSH 时先用 `observe` 检查本机统计，保留完整的模型输入。
 
@@ -32,11 +33,11 @@ FAILED tests/cart.py::test_total
 使用 Node.js 24.9+。从 [npm](https://www.npmjs.com/package/spillcue) 安装后，用内置日志试跑。
 
 ```bash
-npm install --global spillcue@0.6.3
+npm install --global spillcue@0.6.4
 spillcue qa fixture | spillcue preview --session demo
 ```
 
-也可下载 [GitHub 发行包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz)，用 `npm install --global ./spillcue-0.6.3.tgz` 从本机安装。
+也可下载 [GitHub 发行包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.4/spillcue-0.6.4.tgz)，用 `npm install --global ./spillcue-0.6.4.tgz` 从本机安装。
 
 也可以在源码目录试用。以下函数只在当前 Bash 终端生效。
 
@@ -115,10 +116,10 @@ try {
 安装后默认观察。进入 Pi 后用 `/spillcue` 查看会话统计。
 
 ```bash
-pi install npm:spillcue@0.6.3
+pi install npm:spillcue@0.6.4
 ```
 
-要改用下方按次启动方式，先执行 `pi remove npm:spillcue@0.6.3`，避免重复加载。
+要改用下方按次启动方式，先执行 `pi remove npm:spillcue@0.6.4`，避免重复加载。
 
 系统能直接运行 `pi` 时，任选一条命令启动。Pi 和 DSH 的命令会使用现有的模型配置和工具权限，可能产生费用。
 
@@ -137,7 +138,7 @@ spillcue pi --recover --session SESSION_ID
 **安装到 headless 配置**。需要本机已有 DSH 和 pnpm。
 
 ```bash
-dsh plugin --profile headless add spillcue@0.6.3
+dsh plugin --profile headless add spillcue@0.6.4
 dsh --profile headless --dump-config | grep spillcue
 ```
 

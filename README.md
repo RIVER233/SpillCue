@@ -24,6 +24,7 @@ In a separate [synthetic Pi test](docs/portable.md), 6,670 bytes of output becam
 | [Node.js](#embed-in-another-agent) | Tool results supplied by your application | SQLite or your own spill store, scoped by the host |
 | [Pi](#pi-coding-agent) | Successful, complete Bash text results | `spillcue_recall` on the current session branch |
 | [DSH](#deepseek-harness) | Bash and `web_fetch` | `evidence_recall` backed by DSH spill and a SQLite index |
+| [Claude Code / OpenCode](https://github.com/RIVER233/SpillCue/tree/v0.6.4/plugins/spillcue-preview) | Optional Bash preview adapters, disabled by default | Local CLI recall in a trusted single-user environment |
 
 Start offline with a synthetic log. No model or API key is required. In Pi or DSH, start with `observe` to measure eligible output locally while keeping model input intact.
 
@@ -32,11 +33,11 @@ Start offline with a synthetic log. No model or API key is required. In Pi or DS
 Use Node.js 24.9+ to install from [npm](https://www.npmjs.com/package/spillcue) and try the built-in log.
 
 ```bash
-npm install --global spillcue@0.6.3
+npm install --global spillcue@0.6.4
 spillcue qa fixture | spillcue preview --session demo
 ```
 
-For an offline install, download the [GitHub release archive](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz) and run `npm install --global ./spillcue-0.6.3.tgz`.
+For an offline install, download the [GitHub release archive](https://github.com/RIVER233/SpillCue/releases/download/v0.6.4/spillcue-0.6.4.tgz) and run `npm install --global ./spillcue-0.6.4.tgz`.
 
 Or try the source checkout for the current Bash session.
 
@@ -115,10 +116,10 @@ For production, derive the scope from trusted host state, check permissions agai
 Install the extension in observation mode. Use `/spillcue` in Pi to see session counts.
 
 ```bash
-pi install npm:spillcue@0.6.3
+pi install npm:spillcue@0.6.4
 ```
 
-To switch to the one-off launcher below, run `pi remove npm:spillcue@0.6.3` first to avoid loading the extension twice.
+To switch to the one-off launcher below, run `pi remove npm:spillcue@0.6.4` first to avoid loading the extension twice.
 
 With `pi` on PATH, start a session using one of these commands. Host commands use your configured model and permissions and may incur charges.
 
@@ -137,7 +138,7 @@ With `--on`, successful top-level Bash results over 4,000 bytes are eligible. Th
 **Install in the headless profile.** With DSH and pnpm on your PATH, run the following commands.
 
 ```bash
-dsh plugin --profile headless add spillcue@0.6.3
+dsh plugin --profile headless add spillcue@0.6.4
 dsh --profile headless --dump-config | grep spillcue
 ```
 

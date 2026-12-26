@@ -87,11 +87,12 @@ export function apply(ctx,config={}){
     if(disposed)throw Error('Disposed')
     if(archive)return archive
     safeDirectory(root)
-    archive=new Archive(join(root,'references.sqlite'),{spill:{
+    const db=new Archive(join(root,'references.sqlite'),{spill:{
       saveText:request=>ctx.get('spillStore').saveText(request),
       readText:readLocal
     }})
-    archive.sweep()
+    try{db.sweep()}catch(e){db.close();throw e}
+    archive=db
     return archive
   }
   const visible=agent=>!disposed&&ctx.tools.get(label,agent)===recall

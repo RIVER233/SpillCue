@@ -23,6 +23,36 @@ function owner(s:Scope){
 const cacheKey=(scope:string,id:string)=>'evidence:v1:'+scope+':'+id
 type Options={spill?:Spill,cache?:Cache,clock?:()=>number,cacheTimeoutMs?:number}
 type Row={hash:string,expires:number,locator:string|null}
+
+const busyMs=500
+const pause=new Int32Array(new SharedArrayBuffer(4))
+function initialize(db:DatabaseSync){
+  // A lock upgrade (notably journal_mode=WAL) can return SQLITE_BUSY without
+  // invoking SQLite's busy handler. Retry only these idempotent startup steps.
+  const deadline=performance.now()+busyMs
+  let wait=2,remaining=busyMs
+  for(;;){
+    db.exec('PRAGMA busy_timeout='+remaining)
+    try{
+      db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')
+      db.exec('CREATE TABLE IF NOT EXISTS entries ('+
+        'id TEXT PRIMARY KEY, scope TEXT NOT NULL, expires INTEGER NOT NULL, hash TEXT NOT NULL, '+
+        'body TEXT, locator TEXT, CHECK ((locator IS NULL) != (body IS NULL)));'+
+        'CREATE INDEX IF NOT EXISTS expiry ON entries(expires)')
+      break
+    }catch(e){
+      // The low byte also covers extended SQLITE_BUSY codes such as BUSY_RECOVERY.
+      if(!(e instanceof Error)||!('errcode' in e)||typeof e.errcode!=='number'||(e.errcode&255)!==5)throw e
+      if(performance.now()+wait>=deadline)throw e
+      Atomics.wait(pause,0,0,wait)
+      remaining=Math.floor(deadline-performance.now())
+      if(remaining<=0)throw e
+      wait=Math.min(wait*2,32)
+    }
+  }
+  if(remaining!==busyMs)db.exec('PRAGMA busy_timeout='+busyMs)
+}
+
 export class Archive {
   private db:DatabaseSync
   private opt:Options
@@ -32,13 +62,8 @@ export class Archive {
     this.opt=opt
     this.now=opt.clock??Date.now
     this.db=new DatabaseSync(path)
-    // Set busy_timeout first so concurrent cold opens wait instead of failing
-    // immediately while another process initializes WAL mode.
-    this.db.exec('PRAGMA busy_timeout=500; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')
-    this.db.exec('CREATE TABLE IF NOT EXISTS entries ('+
-      'id TEXT PRIMARY KEY, scope TEXT NOT NULL, expires INTEGER NOT NULL, hash TEXT NOT NULL, '+
-      'body TEXT, locator TEXT, CHECK ((locator IS NULL) != (body IS NULL)));'+
-      'CREATE INDEX IF NOT EXISTS expiry ON entries(expires)')
+    try{initialize(this.db)}
+    catch(e){this.db.close();throw e}
   }
   private async cached<T>(fn:(c:Cache)=>Promise<T>){
     if(!this.opt.cache)return

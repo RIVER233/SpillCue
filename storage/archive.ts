@@ -25,14 +25,17 @@ type Options={spill?:Spill,cache?:Cache,clock?:()=>number,cacheTimeoutMs?:number
 type Row={hash:string,expires:number,locator:string|null}
 
 const busyMs=500
+const startupMs=2000, startupSliceMs=50
 const pause=new Int32Array(new SharedArrayBuffer(4))
 function initialize(db:DatabaseSync){
   // A lock upgrade (notably journal_mode=WAL) can return SQLITE_BUSY without
   // invoking SQLite's busy handler. Retry only these idempotent startup steps.
-  const deadline=performance.now()+busyMs
-  let wait=2,remaining=busyMs
+  // Schema creation can instead spend the entire busy timeout in SQLite.
+  // Keep each native wait short so a slow cold writer leaves room for retries.
+  const deadline=performance.now()+startupMs
+  let wait=2,remaining=startupMs
   for(;;){
-    db.exec('PRAGMA busy_timeout='+remaining)
+    db.exec('PRAGMA busy_timeout='+Math.min(startupSliceMs,remaining))
     try{
       db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')
       db.exec('CREATE TABLE IF NOT EXISTS entries ('+
@@ -50,7 +53,7 @@ function initialize(db:DatabaseSync){
       wait=Math.min(wait*2,32)
     }
   }
-  if(remaining!==busyMs)db.exec('PRAGMA busy_timeout='+busyMs)
+  db.exec('PRAGMA busy_timeout='+busyMs)
 }
 
 export class Archive {

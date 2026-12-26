@@ -97,20 +97,21 @@ test('verified preview is recoverable and rechecks permission before ready',asyn
   const denied=await preview(db,scope,sample,{live:true,canRecall:()=>allowed-->0})
   assert.equal(denied.action,'keep')
 })
-test('a busy WAL upgrade can finish after the other writer releases its lock',async t=>{
+async function busyStartup(t,mode){
   const dir=await mkdtemp(join(tmpdir(),'ep-upgrade-'))
   const file=join(dir,'shared.sqlite')
   const writer=new DatabaseSync(file)
   t.after(async()=>{writer.close();await rm(dir,{recursive:true,force:true})})
-  writer.exec('PRAGMA journal_mode=DELETE; CREATE TABLE marker(n); BEGIN IMMEDIATE')
+  writer.exec('PRAGMA journal_mode='+mode+'; CREATE TABLE marker(n); BEGIN IMMEDIATE')
   // Release the competing writer at the first real SQLITE_BUSY, without a timer race.
   const exec=DatabaseSync.prototype.exec
-  let contender
+  let contender,blockedSql
   t.mock.method(DatabaseSync.prototype,'exec',function(sql){
     try{return exec.call(this,sql)}
     catch(err){
       if(!contender&&err.errcode===5){
         contender=this
+        blockedSql=sql
         exec.call(writer,'ROLLBACK')
       }
       throw err
@@ -119,13 +120,18 @@ test('a busy WAL upgrade can finish after the other writer releases its lock',as
   const db=new Archive(file)
   try{
     assert.ok(contender)
+    assert.match(blockedSql,mode==='WAL'?/CREATE TABLE/:/journal_mode/)
     assert.equal(contender.prepare('PRAGMA journal_mode').get().journal_mode,'wal')
     assert.equal(contender.prepare('PRAGMA synchronous').get().synchronous,2)
     assert.equal(contender.prepare('PRAGMA busy_timeout').get().timeout,500)
+    const schema=contender.prepare("SELECT name FROM sqlite_schema WHERE name IN ('entries','expiry') ORDER BY name")
+    assert.deepEqual(schema.all().map(r=>r.name),['entries','expiry'])
     const id=await db.put(scope,'after-lock',body,5000)
     assert.equal(await db.read(scope,id),body)
   }finally{db.close()}
-})
+}
+test('a busy WAL upgrade can finish after the other writer releases its lock',t=>busyStartup(t,'DELETE'))
+test('a busy schema creation can finish after the other writer releases its lock',t=>busyStartup(t,'WAL'))
 test('persistent initialization locks time out and other errors propagate without retry',t=>{
   const exec=DatabaseSync.prototype.exec
   let attempts=0,opened

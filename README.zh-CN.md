@@ -1,6 +1,6 @@
 # SpillCue
 
-[English](README.md) · [版本下载](https://github.com/RIVER233/SpillCue/releases) · [MIT](LICENSE)
+[English](README.md) · [版本下载](https://github.com/RIVER233/SpillCue/releases) · [npm](https://www.npmjs.com/package/spillcue) · [MIT](LICENSE)
 
 **261 行测试日志里，购物车用例为什么失败？** SpillCue 保留用例、预期值、实测值和触发条件。需要第 156 行时，可以从这次运行的存档中取回，即使原日志已被覆盖。
 
@@ -29,12 +29,14 @@ FAILED tests/cart.py::test_total
 
 ## 安装
 
-独立版需要 Node.js 24.9+。下载 [GitHub 安装包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz)，在文件所在目录执行。Pi 和 DSH 仅在选用对应集成时需要安装。
+使用 Node.js 24.9+。从 [npm](https://www.npmjs.com/package/spillcue) 安装后，用内置日志试跑。
 
 ```bash
-npm install --global ./spillcue-0.6.3.tgz
+npm install --global spillcue@0.6.3
 spillcue qa fixture | spillcue preview --session demo
 ```
+
+也可下载 [GitHub 发行包](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz)，用 `npm install --global ./spillcue-0.6.3.tgz` 从本机安装。
 
 也可以在源码目录试用。以下函数只在当前 Bash 终端生效。
 
@@ -110,14 +112,13 @@ try {
 
 ## Pi 编程助手
 
-**安装为 Pi 扩展**。在独立目录中使用下载的安装包。默认观察，进入 Pi 后用 `/spillcue` 查看本次统计。
+安装后默认观察。进入 Pi 后用 `/spillcue` 查看会话统计。
 
 ```bash
-npm install --no-save ./spillcue-0.6.3.tgz
-pi install "$PWD/node_modules/spillcue"
+pi install npm:spillcue@0.6.3
 ```
 
-保留该目录。卸载时用 `pi remove "$PWD/node_modules/spillcue"`。下方单次启动方式适合未持久安装扩展的用户，避免在同一会话加载两次。
+要改用下方按次启动方式，先执行 `pi remove npm:spillcue@0.6.3`，避免重复加载。
 
 系统能直接运行 `pi` 时，任选一条命令启动。Pi 和 DSH 的命令会使用现有的模型配置和工具权限，可能产生费用。
 
@@ -133,10 +134,10 @@ spillcue pi --recover --session SESSION_ID
 
 ## DeepSeek Harness
 
-**安装到 headless 配置**。需要本机已有 DSH 和 pnpm。在安装包所在目录运行。
+**安装到 headless 配置**。需要本机已有 DSH 和 pnpm。
 
 ```bash
-dsh plugin --profile headless add "$PWD/spillcue-0.6.3.tgz"
+dsh plugin --profile headless add spillcue@0.6.3
 dsh --profile headless --dump-config | grep spillcue
 ```
 
@@ -234,5 +235,7 @@ spillcue cost deepseek-flash:peak session:BEFORE_ID session:AFTER_ID
 [计费说明](docs/cost.md) · [验证记录](docs/integration.md) · [存储对照](docs/results.md) · [核心接口](docs/core.md)
 
 ## 许可证
+
+需要长期追踪文档版次和过期引文，可查看另一个开源项目 [WarpBeam](https://github.com/RIVER233/WarpBeam)。
 
 [MIT](LICENSE) © 2026 SpillCue contributors.

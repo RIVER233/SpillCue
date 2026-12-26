@@ -1,6 +1,6 @@
 # SpillCue
 
-[简体中文](README.zh-CN.md) · [Releases](https://github.com/RIVER233/SpillCue/releases) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/RIVER233/SpillCue/releases) · [npm](https://www.npmjs.com/package/spillcue) · [MIT](LICENSE)
 
 **Why did the cart test fail?** SpillCue picks the assertion and its conditions out of 261 lines of output. If you later need line 156, you can retrieve it from that run, even after the log has been overwritten.
 
@@ -29,12 +29,14 @@ Start offline with a synthetic log. No model or API key is required. In Pi or DS
 
 ## Install
 
-Use Node.js 24.9+ for the standalone package. Download [the release tarball](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz) and install it locally from disk. The optional agent integrations use your existing host installations.
+Use Node.js 24.9+ to install from [npm](https://www.npmjs.com/package/spillcue) and try the built-in log.
 
 ```bash
-npm install --global ./spillcue-0.6.3.tgz
+npm install --global spillcue@0.6.3
 spillcue qa fixture | spillcue preview --session demo
 ```
+
+For an offline install, download the [GitHub release archive](https://github.com/RIVER233/SpillCue/releases/download/v0.6.3/spillcue-0.6.3.tgz) and run `npm install --global ./spillcue-0.6.3.tgz`.
 
 Or try the source checkout for the current Bash session.
 
@@ -110,14 +112,13 @@ For production, derive the scope from trusted host state, check permissions agai
 
 ## Pi coding agent
 
-**Install as a Pi extension.** From a dedicated directory with the downloaded archive, run the commands below. The default mode is observation. Use `/spillcue` in Pi to see session counts.
+Install the extension in observation mode. Use `/spillcue` in Pi to see session counts.
 
 ```bash
-npm install --no-save ./spillcue-0.6.3.tgz
-pi install "$PWD/node_modules/spillcue"
+pi install npm:spillcue@0.6.3
 ```
 
-Keep that directory in place. To uninstall, run `pi remove "$PWD/node_modules/spillcue"`. The one-off launcher below is an alternative for sessions without a persistent install. Use one loading method per session.
+To switch to the one-off launcher below, run `pi remove npm:spillcue@0.6.3` first to avoid loading the extension twice.
 
 With `pi` on PATH, start a session using one of these commands. Host commands use your configured model and permissions and may incur charges.
 
@@ -133,10 +134,10 @@ With `--on`, successful top-level Bash results over 4,000 bytes are eligible. Th
 
 ## DeepSeek Harness
 
-**Install in the headless profile.** With DSH and pnpm on your PATH, run this from the directory containing the release archive.
+**Install in the headless profile.** With DSH and pnpm on your PATH, run the following commands.
 
 ```bash
-dsh plugin --profile headless add "$PWD/spillcue-0.6.3.tgz"
+dsh plugin --profile headless add spillcue@0.6.3
 dsh --profile headless --dump-config | grep spillcue
 ```
 
@@ -200,5 +201,7 @@ Tested on Linux / WSL with Node 24.23.0, Pi 1.10.0 and DSH 0.3.0-rc.2. Core and 
 Security is reviewed as a local single-user boundary, not as a sandbox for Pi or DSH. Read the [security model and independent review guide](docs/threat-model.md); report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Public CI runs the open-source tests on Linux/WSL and native Windows, including regression checks for Windows batch argument preservation and injection boundaries, control-character and command-length rejection, ANSI/path parsing, and failure-open behavior. These tests are evidence for specific properties, not a guarantee that no bypass exists. A broader non-destructive adversarial corpus and checks against maintainers' privately installed hosts run in separate private CI; they do not hide any public product behavior.
 
 Provided as-is. Pin a verified version. There is no ongoing host compatibility or support commitment.
+
+For longer-term tracking of document revisions and stale citations, see our companion project [WarpBeam](https://github.com/RIVER233/WarpBeam).
 
 [MIT](LICENSE) © 2026 SpillCue contributors.

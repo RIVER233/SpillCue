@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
+import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {Archive,preview} from '../storage/archive.ts'
@@ -96,6 +97,54 @@ test('verified preview is recoverable and rechecks permission before ready',asyn
   const denied=await preview(db,scope,sample,{live:true,canRecall:()=>allowed-->0})
   assert.equal(denied.action,'keep')
 })
+test('a busy WAL upgrade can finish after the other writer releases its lock',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'ep-upgrade-'))
+  const file=join(dir,'shared.sqlite')
+  const writer=new DatabaseSync(file)
+  t.after(async()=>{writer.close();await rm(dir,{recursive:true,force:true})})
+  writer.exec('PRAGMA journal_mode=DELETE; CREATE TABLE marker(n); BEGIN IMMEDIATE')
+  // Release the competing writer at the first real SQLITE_BUSY, without a timer race.
+  const exec=DatabaseSync.prototype.exec
+  let contender
+  t.mock.method(DatabaseSync.prototype,'exec',function(sql){
+    try{return exec.call(this,sql)}
+    catch(err){
+      if(!contender&&err.errcode===5){
+        contender=this
+        exec.call(writer,'ROLLBACK')
+      }
+      throw err
+    }
+  })
+  const db=new Archive(file)
+  try{
+    assert.ok(contender)
+    assert.equal(contender.prepare('PRAGMA journal_mode').get().journal_mode,'wal')
+    assert.equal(contender.prepare('PRAGMA synchronous').get().synchronous,2)
+    assert.equal(contender.prepare('PRAGMA busy_timeout').get().timeout,500)
+    const id=await db.put(scope,'after-lock',body,5000)
+    assert.equal(await db.read(scope,id),body)
+  }finally{db.close()}
+})
+test('persistent initialization locks time out and other errors propagate without retry',t=>{
+  const exec=DatabaseSync.prototype.exec
+  let attempts=0,opened
+  let failure=Object.assign(Error('busy'),{errcode:261}) // SQLITE_BUSY_RECOVERY
+  t.mock.method(DatabaseSync.prototype,'exec',function(sql){
+    if(!sql.includes('journal_mode'))return exec.call(this,sql)
+    attempts++
+    opened=this
+    throw failure
+  })
+  assert.throws(()=>new Archive(':memory:'),e=>e===failure)
+  assert.ok(attempts>1&&attempts<100)
+  assert.equal(opened.isOpen,false)
+  attempts=0
+  failure=Object.assign(Error('database is locked'),{errcode:10}) // SQLITE_IOERR
+  assert.throws(()=>new Archive(':memory:'),e=>e===failure)
+  assert.equal(attempts,1)
+  assert.equal(opened.isOpen,false)
+})
 test('concurrent WAL writers stay recoverable and closed archive fails open',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'ep-wal-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
@@ -128,7 +177,8 @@ test('multi-process WAL writers survive abrupt kill and verify intact',async t=>
       const r=await preview(db,scope,{...${JSON.stringify(sample)},id:'p${id}-'+i,text},{live:true,canRecall:()=>true});
       if(r.action==='ready')console.log(r.reference);
     }
-    if(${holdOpen}){console.log('READY_KILL');await new Promise(()=>{})}
+    // A pending promise alone lets Node exit before the parent can kill it.
+    if(${holdOpen}){console.log('READY_KILL');await new Promise(r=>setTimeout(r,10000))}
     db.close();`
   const runChild=(code,killOnReady=false)=>new Promise((resolve,reject)=>{
     const refs=[], child=spawn(process.execPath,['--input-type=module','-e',code],{stdio:['ignore','pipe','pipe']})
@@ -138,7 +188,7 @@ test('multi-process WAL writers survive abrupt kill and verify intact',async t=>
       const lines=buf.split('\n'); buf=lines.pop()??''
       for(const line of lines){
         const s=line.trim()
-        if(s==='READY_KILL'&&killOnReady&&!killed){killed=true;child.kill(process.platform==='win32'?undefined:'SIGKILL')}
+        if(s==='READY_KILL'&&killOnReady&&!killed)killed=child.kill(process.platform==='win32'?undefined:'SIGKILL')
         else if(/^[a-f0-9-]{36}$/.test(s))refs.push(s)
       }
     })
@@ -153,7 +203,7 @@ test('multi-process WAL writers survive abrupt kill and verify intact',async t=>
   ])
   assert.equal(w1.code,0,w1.err)
   assert.equal(w2.code,0,w2.err)
-  assert.equal(victim.killed,true)
+  assert.equal(victim.killed,true,victim.err)
   const check=new Archive(file)
   try{
     const all=[...w1.refs,...w2.refs,...victim.refs]

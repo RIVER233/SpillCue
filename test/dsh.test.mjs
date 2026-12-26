@@ -4,6 +4,7 @@ import {mkdtemp,writeFile,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
+import {Archive} from '../dist/storage/archive.js'
 import {apply} from '../dsh/index.mjs'
 
 async function harness(t,overrides={}){
@@ -54,6 +55,26 @@ async function harness(t,overrides={}){
   h.step=step=>handler({turn:1,step,messages:[],agent:{session},signal:controller.signal},async()=>true)
   return h
 }
+test('failed initial sweep closes the DSH archive and the next batch reopens it',async t=>{
+  const h=await harness(t)
+  const sweep=Archive.prototype.sweep
+  let attempts=0,first
+  t.mock.method(Archive.prototype,'sweep',function(){
+    if(++attempts===1){
+      first=this
+      throw Error('simulated sweep failure')
+    }
+    return sweep.call(this)
+  })
+  await h.step(1)
+  h.result();await h.step(2)
+  assert.equal(h.writes,0)
+  assert.equal(h.commits.length,0)
+  assert.throws(()=>sweep.call(first),{code:'ERR_INVALID_STATE'})
+  h.result();await h.step(3)
+  assert.equal(attempts,2)
+  assert.equal(h.commits.length,1)
+})
 test('new batches only, preserve source binding, no re-pruning of replacements',async t=>{
   const h=await harness(t)
   h.result()
